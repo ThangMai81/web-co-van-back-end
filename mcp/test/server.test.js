@@ -1,0 +1,126 @@
+import { test, before, after } from "node:test";
+import assert from "node:assert/strict";
+import http from "node:http";
+import { fileURLToPath } from "node:url";
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
+
+// Back-end giả lập các route của web-co-van-back-end.
+const programs = [
+  {
+    _id: "p1", slug: "fansipan", title: "Chinh Phục Fansipan", category: "leo-nui", status: "upcoming",
+    format: "offline", schedule: "12/2026", registration: { isOpen: true, price: 3500000, seatsTotal: 20, seatsTaken: 5 },
+  },
+  { _id: "p2", slug: "trai-he", title: "Trại hè", category: "trai-he", status: "past", format: "offline", schedule: "6/2026", registration: {} },
+];
+const inquiries = [
+  { _id: "i1", name: "An", phone: "0900000000", email: "a@x.vn", age: 30, concern: "su_nghiep_be_tac", status: "new", createdAt: new Date().toISOString() },
+  { _id: "i2", name: "Bình", phone: "0900000001", email: "b@x.vn", age: 40, concern: "lam_cha_me_tot_hon", status: "contacted", createdAt: new Date().toISOString() },
+];
+const received = [];
+
+const backend = http.createServer(async (req, res) => {
+  let body = "";
+  for await (const chunk of req) body += chunk;
+  received.push({ method: req.method, url: req.url, body: body ? JSON.parse(body) : null });
+  const url = new URL(req.url, "http://x");
+  const send = (code, data) => { res.writeHead(code, { "Content-Type": "application/json" }); res.end(JSON.stringify(data)); };
+  if (url.pathname === "/health") return send(200, { ok: true, uptime: 1 });
+  if (url.pathname === "/api/programs" && req.method === "GET") {
+    const s = url.searchParams.get("status");
+    return send(200, { data: programs.filter((p) => !s || p.status === s) });
+  }
+  if (url.pathname === "/api/programs/fansipan") return send(200, { data: programs[0] });
+  if (url.pathname.startsWith("/api/programs/") && req.method === "PATCH") return send(200, { data: { _id: "p1", ...JSON.parse(body) } });
+  if (url.pathname === "/api/coaches") return send(200, { data: [{ slug: "c1", name: "Coach Một", title: "Coach sự nghiệp", focusAreas: ["Sự nghiệp"], isDemo: true }] });
+  if (url.pathname === "/api/courses") return send(200, { data: [{ slug: "k1", title: "Khóa 1", price: 990000 }] });
+  if (url.pathname === "/api/core-values") return send(200, { data: [{ title: "Yêu thương" }] });
+  if (url.pathname === "/api/inquiries" && req.method === "GET") return send(200, { success: true, data: inquiries });
+  if (url.pathname === "/api/videos" && req.method === "POST") return send(201, { data: JSON.parse(body) });
+  if (url.pathname === "/api/programs/missing") return send(404, { message: "Không tìm thấy chương trình" });
+  send(404, { message: "not found" });
+});
+
+let apiUrl;
+const clients = [];
+
+async function connect(admin) {
+  const transport = new StdioClientTransport({
+    command: process.execPath,
+    args: [fileURLToPath(new URL("../src/index.js", import.meta.url))],
+    env: { ...process.env, SUNSHINE_API_URL: apiUrl, SUNSHINE_ADMIN: admin ? "true" : "" },
+    stderr: "ignore",
+  });
+  const client = new Client({ name: "test", version: "0" });
+  await client.connect(transport);
+  clients.push(client);
+  return client;
+}
+const parse = (r) => JSON.parse(r.content[0].text);
+
+before(async () => {
+  await new Promise((r) => backend.listen(0, "127.0.0.1", r));
+  apiUrl = `http://127.0.0.1:${backend.address().port}`;
+});
+after(async () => {
+  await Promise.all(clients.map((c) => c.close()));
+  backend.close();
+});
+
+test("public mode hides admin tools", async () => {
+  const c = await connect(false);
+  const names = (await c.listTools()).tools.map((t) => t.name);
+  assert.ok(names.includes("list_programs"));
+  assert.ok(!names.includes("list_inquiries"));
+  assert.ok(!names.includes("update_program"));
+});
+
+test("list_programs summarizes seats and price", async () => {
+  const c = await connect(false);
+  const out = parse(await c.callTool({ name: "list_programs", arguments: { openOnly: true } }));
+  assert.equal(out.count, 1);
+  assert.equal(out.programs[0].registration.seatsLeft, 15);
+  assert.match(out.programs[0].registration.price, /3\.500\.000/);
+});
+
+test("errors are reported as tool errors", async () => {
+  const c = await connect(false);
+  const r = await c.callTool({ name: "get_program", arguments: { slug: "missing" } });
+  assert.equal(r.isError, true);
+  assert.match(r.content[0].text, /404/);
+});
+
+test("overview includes core values from db", async () => {
+  const c = await connect(false);
+  const r = await c.callTool({ name: "get_company_overview", arguments: {} });
+  assert.match(r.content[0].text, /Lê Thị Kim Yến/);
+  assert.match(r.content[0].text, /- Yêu thương/);
+});
+
+test("recommend_offerings ranks matching coach", async () => {
+  const c = await connect(false);
+  const out = parse(await c.callTool({ name: "recommend_offerings", arguments: { concern: "su_nghiep_be_tac" } }));
+  assert.equal(out.upcomingPrograms.length, 1);
+  assert.equal(out.suggestedCoaches[0].slug, "c1");
+  assert.ok(out.suggestedCoaches[0].matchScore > 0);
+});
+
+test("admin: inquiries filter and stats", async () => {
+  const c = await connect(true);
+  const list = parse(await c.callTool({ name: "list_inquiries", arguments: { status: "new" } }));
+  assert.equal(list.total, 1);
+  assert.equal(list.inquiries[0].name, "An");
+  const stats = parse(await c.callTool({ name: "inquiry_stats", arguments: { days: 7 } }));
+  assert.equal(stats.total, 2);
+  assert.equal(stats.byAge["25-34"], 1);
+});
+
+test("admin: add_video extracts YouTube id; update_program sends PATCH", async () => {
+  const c = await connect(true);
+  const v = parse(await c.callTool({ name: "add_video", arguments: { title: "T", youtube: "https://youtu.be/dQw4w9WgXcQ?t=3" } }));
+  assert.equal(v.youtubeId, "dQw4w9WgXcQ");
+  await c.callTool({ name: "update_program", arguments: { id: "p1", featured: true } });
+  const last = received.at(-1);
+  assert.equal(last.method, "PATCH");
+  assert.deepEqual(last.body, { featured: true });
+});
