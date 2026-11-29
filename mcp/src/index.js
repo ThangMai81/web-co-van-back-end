@@ -270,6 +270,62 @@ tool(
   },
 );
 
+tool(
+  "get_registration_status",
+  {
+    title: "Tình trạng đăng ký chương trình",
+    description:
+      "Các chương trình sắp diễn ra: đang mở/đóng đăng ký, số chỗ còn lại, tỉ lệ lấp đầy, số ngày tới hạn và cảnh báo (sắp hết chỗ, hết chỗ, sắp hết hạn, quá hạn mà vẫn mở).",
+    inputSchema: {
+      asOf: z.string().optional().describe("Tính tại thời điểm này (ISO), mặc định là bây giờ"),
+    },
+    annotations: { readOnlyHint: true },
+  },
+  async ({ asOf }) => {
+    const now = asOf ? new Date(asOf) : new Date();
+    if (Number.isNaN(now.getTime())) throw new Error("asOf không phải ngày hợp lệ");
+    const items = unwrap(await get("/api/programs", { query: { status: "upcoming" } })) || [];
+    const rows = items.map((p) => {
+      const r = p.registration || {};
+      const total = typeof r.seatsTotal === "number" ? r.seatsTotal : null;
+      const taken = r.seatsTaken || 0;
+      const left = total === null ? null : Math.max(total - taken, 0);
+      const days = r.deadline ? Math.ceil((new Date(r.deadline) - now) / 86_400_000) : null;
+      const alerts = [];
+      if (r.isOpen) {
+        if (left === 0) alerts.push("Hết chỗ nhưng vẫn mở đăng ký");
+        else if (left !== null && left <= Math.max(3, Math.ceil(total * 0.2))) alerts.push(`Sắp hết chỗ (còn ${left})`);
+        if (days !== null && days < 0) alerts.push("Đã quá hạn đăng ký nhưng vẫn mở");
+        else if (days !== null && days <= 7) alerts.push(`Còn ${days} ngày tới hạn đăng ký`);
+        if (!r.price && r.price !== 0) alerts.push("Chưa có giá");
+      }
+      return {
+        _id: p._id,
+        slug: p.slug,
+        title: p.title,
+        schedule: p.schedule,
+        isOpen: !!r.isOpen,
+        price: vnd(r.price),
+        seatsTotal: total,
+        seatsTaken: taken,
+        seatsLeft: left,
+        fillRate: total ? `${Math.round((taken / total) * 100)}%` : null,
+        deadline: r.deadline || null,
+        daysToDeadline: days,
+        alerts,
+      };
+    });
+    rows.sort((a, b) => b.alerts.length - a.alerts.length || (a.daysToDeadline ?? 1e9) - (b.daysToDeadline ?? 1e9));
+    return json({
+      asOf: now.toISOString(),
+      open: rows.filter((r) => r.isOpen).length,
+      closed: rows.filter((r) => !r.isOpen).length,
+      needAttention: rows.filter((r) => r.alerts.length).length,
+      programs: rows,
+    });
+  },
+);
+
 // Bỏ dấu tiếng Việt để tìm kiếm "fansipan" khớp "Fansipan", "chua lanh" khớp "chữa lành".
 const fold = (s) =>
   String(s ?? "")
@@ -433,6 +489,62 @@ if (ADMIN) {
         byAge: count((i) => ageBucket(Number(i.age))),
         byDay: count((i) => new Date(i.createdAt).toISOString().slice(0, 10)),
       });
+    },
+  );
+
+  tool(
+    "export_inquiries_csv",
+    {
+      title: "Xuất danh sách khách ra CSV",
+      description:
+        "[Quản trị] Xuất đăng ký tư vấn ra CSV (UTF-8, mở được bằng Excel/Google Sheets) để gọi lại khách. Có thể lưu thẳng ra file trên máy chạy MCP.",
+      inputSchema: {
+        status: enumOf(INQUIRY_STATUSES).optional(),
+        concern: enumOf(CONCERNS).optional(),
+        since: z.string().optional().describe("Ngày bắt đầu, ISO (vd 2026-11-01)"),
+        outputPath: z.string().optional().describe("Đường dẫn tuyệt đối để lưu file .csv; bỏ trống thì trả nội dung CSV"),
+        overwrite: z.boolean().optional().describe("Cho phép ghi đè file đã có (mặc định không)"),
+      },
+    },
+    async ({ status, concern, since, outputPath, overwrite = false }) => {
+      let items = await fetchInquiries();
+      if (status) items = items.filter((i) => i.status === status);
+      if (concern) items = items.filter((i) => i.concern === concern);
+      if (since) items = items.filter((i) => new Date(i.createdAt) >= new Date(since));
+      const cols = [
+        ["Ngày đăng ký", (i) => (i.createdAt ? new Date(i.createdAt).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" }) : "")],
+        ["Họ tên", (i) => i.name],
+        ["Số điện thoại", (i) => i.phone],
+        ["Email", (i) => i.email],
+        ["Tuổi", (i) => i.age],
+        ["Mối quan tâm", (i) => CONCERNS[i.concern] || i.concern],
+        ["Chi tiết", (i) => i.concernDetail],
+        ["Coach mong muốn", (i) => i.coachName],
+        ["Trạng thái", (i) => INQUIRY_STATUSES[i.status] || i.status],
+        ["ID", (i) => i._id],
+      ];
+      const cell = (v) => {
+        let s = v === undefined || v === null ? "" : String(v);
+        // Chặn công thức Excel (CSV injection) từ dữ liệu khách nhập
+        if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
+        return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+      };
+      const csv =
+        "﻿" +
+        [cols.map(([h]) => cell(h)).join(","), ...items.map((i) => cols.map(([, f]) => cell(f(i))).join(","))].join("\r\n") +
+        "\r\n";
+      if (!outputPath) return text(csv);
+      const { writeFile } = await import("node:fs/promises");
+      const { isAbsolute } = await import("node:path");
+      if (!isAbsolute(outputPath)) throw new Error("outputPath phải là đường dẫn tuyệt đối");
+      if (!outputPath.toLowerCase().endsWith(".csv")) throw new Error("outputPath phải có đuôi .csv");
+      try {
+        await writeFile(outputPath, csv, { encoding: "utf8", flag: overwrite ? "w" : "wx" });
+      } catch (err) {
+        if (err.code === "EEXIST") throw new Error(`File đã tồn tại: ${outputPath} (đặt overwrite=true để ghi đè)`);
+        throw err;
+      }
+      return json({ saved: outputPath, rows: items.length });
     },
   );
 

@@ -9,13 +9,13 @@ import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js"
 const programs = [
   {
     _id: "p1", slug: "fansipan", title: "Chinh Phục Fansipan", category: "leo-nui", status: "upcoming",
-    format: "offline", schedule: "12/2026", registration: { isOpen: true, price: 3500000, seatsTotal: 20, seatsTaken: 5 },
+    format: "offline", schedule: "12/2026", registration: { isOpen: true, price: 3500000, seatsTotal: 20, seatsTaken: 5, deadline: "2026-12-10T00:00:00Z" },
   },
   { _id: "p2", slug: "trai-he", title: "Trại hè", category: "trai-he", status: "past", format: "offline", schedule: "6/2026", registration: {} },
 ];
 const inquiries = [
   { _id: "i1", name: "An", phone: "0900000000", email: "a@x.vn", age: 30, concern: "su_nghiep_be_tac", status: "new", createdAt: new Date().toISOString() },
-  { _id: "i2", name: "Bình", phone: "0900000001", email: "b@x.vn", age: 40, concern: "lam_cha_me_tot_hon", status: "contacted", createdAt: new Date().toISOString() },
+  { _id: "i2", name: "Bình", phone: "0900000001", email: "b@x.vn", age: 40, concernDetail: '=HYPERLINK("x"), "gấp"', concern: "lam_cha_me_tot_hon", status: "contacted", createdAt: new Date().toISOString() },
 ];
 const received = [];
 let flaky = 0;
@@ -163,4 +163,39 @@ test("admin: update_inquiry_status sends admin key", async () => {
   assert.equal(out.status, "Đã liên hệ");
   const bad = await c.callTool({ name: "update_inquiry_status", arguments: { id: "i1", status: "done" } });
   assert.equal(bad.isError, true);
+});
+
+test("get_registration_status flags deadline within 7 days", async () => {
+  const c = await connect(false);
+  const out = parse(await c.callTool({ name: "get_registration_status", arguments: { asOf: "2026-12-05T00:00:00Z" } }));
+  assert.equal(out.open, 1);
+  const p = out.programs[0];
+  assert.equal(p.seatsLeft, 15);
+  assert.equal(p.fillRate, "25%");
+  assert.equal(p.daysToDeadline, 5);
+  assert.deepEqual(p.alerts, ["Còn 5 ngày tới hạn đăng ký"]);
+  const late = parse(await c.callTool({ name: "get_registration_status", arguments: { asOf: "2026-12-20T00:00:00Z" } }));
+  assert.ok(late.programs[0].alerts.includes("Đã quá hạn đăng ký nhưng vẫn mở"));
+});
+
+test("admin: export_inquiries_csv escapes cells and writes file safely", async () => {
+  const { mkdtemp, readFile } = await import("node:fs/promises");
+  const { tmpdir } = await import("node:os");
+  const path = await import("node:path");
+  const c = await connect(true);
+  const csv = (await c.callTool({ name: "export_inquiries_csv", arguments: {} })).content[0].text;
+  const lines = csv.trimEnd().split("\r\n");
+  assert.ok(lines[0].startsWith("\uFEFFNgày đăng ký,Họ tên"));
+  assert.equal(lines.length, 3);
+  assert.ok(csv.includes(`"'=HYPERLINK(""x""), ""gấp"""`), "formula neutralised and quotes escaped");
+  const dir = await mkdtemp(path.join(tmpdir(), "csv-"));
+  const file = path.join(dir, "khach.csv");
+  const saved = parse(await c.callTool({ name: "export_inquiries_csv", arguments: { status: "new", outputPath: file } }));
+  assert.equal(saved.rows, 1);
+  assert.match(await readFile(file, "utf8"), /An,0900000000/);
+  const again = await c.callTool({ name: "export_inquiries_csv", arguments: { outputPath: file } });
+  assert.equal(again.isError, true);
+  assert.match(again.content[0].text, /đã tồn tại/);
+  const rel = await c.callTool({ name: "export_inquiries_csv", arguments: { outputPath: "khach.csv" } });
+  assert.equal(rel.isError, true);
 });

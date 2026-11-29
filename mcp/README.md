@@ -14,6 +14,7 @@ MCP server cho phép trợ lý AI (Claude Desktop, Claude Code, Cursor…) tra c
 | `list_courses`, `get_course` | Khóa học, giáo trình, đánh giá |
 | `list_coaches`, `get_coach` | Đội ngũ coach, lọc theo lĩnh vực |
 | `list_testimonials`, `list_videos` | Câu chuyện học viên, thư viện video |
+| `get_registration_status` | Chương trình sắp tới: chỗ còn lại, tỉ lệ lấp đầy, số ngày tới hạn, cảnh báo cần xử lý |
 | `search_sunshine` | Tìm một lần trên chương trình, khóa học, coach, câu chuyện (không phân biệt dấu) |
 | `recommend_offerings` | Từ mối quan tâm của khách, gợi ý chương trình / khóa học / coach |
 
@@ -23,6 +24,7 @@ MCP server cho phép trợ lý AI (Claude Desktop, Claude Code, Cursor…) tra c
 |---|---|
 | `list_inquiries`, `inquiry_stats` | Xem và thống kê khách đăng ký tư vấn |
 | `create_inquiry` | Ghi nhận khách gọi điện / nhắn fanpage |
+| `export_inquiries_csv` | Xuất danh sách khách ra CSV (mở bằng Excel/Sheets), có thể lưu thẳng ra file |
 | `update_inquiry_status` | Đổi trạng thái khách: mới → đã liên hệ → đã đóng |
 | `create_program`, `update_program`, `hide_program` | Quản lý chương trình (mở/đóng đăng ký, giá, số chỗ…) |
 | `create_course`, `update_course` | Quản lý khóa học |
