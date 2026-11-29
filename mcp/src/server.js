@@ -571,6 +571,88 @@ export function buildServer({ admin = adminFromEnv() } = {}) {
       },
     );
 
+    // Mối quan tâm → loại chương trình phù hợp (ưu tiên theo thứ tự)
+    const CONCERN_CATEGORIES = {
+      tim_lai_chinh_minh: ["leo-nui", "off-chua-lanh"],
+      chua_lanh_ton_thuong: ["off-chua-lanh", "workshop"],
+      vuot_qua_bat_luc: ["leo-nui", "off-chua-lanh"],
+      dinh_huong_muc_tieu: ["workshop", "leo-nui"],
+      lam_cha_me_tot_hon: ["trai-he", "workshop"],
+      su_nghiep_be_tac: ["workshop", "leo-nui"],
+      khac: [],
+    };
+
+    tool(
+      "prepare_followups",
+      {
+        title: "Chuẩn bị gọi lại khách mới",
+        description:
+          "[Quản trị] Với mỗi khách đăng ký trạng thái 'mới': số ngày đã chờ, mức ưu tiên, tên xưng hô, chương trình đang mở phù hợp với mối quan tâm, coach phù hợp (hoặc coach khách đã chọn). Dùng để soạn tin nhắn/cuộc gọi chăm sóc.",
+        inputSchema: {
+          limit: z.number().int().min(1).max(50).optional().describe("Mặc định 10, khách chờ lâu nhất trước"),
+        },
+        annotations: { readOnlyHint: true },
+      },
+      async ({ limit = 10 }) => {
+        const [inquiries, programs, coaches] = await Promise.all([
+          fetchInquiries(),
+          get("/api/programs", { query: { status: "upcoming" } }).then(unwrap).catch(() => []),
+          get("/api/coaches").then(unwrap).catch(() => []),
+        ]);
+        const open = (programs || []).filter((p) => p.registration?.isOpen);
+        const now = Date.now();
+        const pickCoach = (i) => {
+          const realCoaches = (coaches || []).filter((c) => !c.isDemo);
+          if (i.coachName) {
+            const chosen = (coaches || []).find((c) => fold(c.name) === fold(i.coachName));
+            return { name: i.coachName, chosenByCustomer: true, isDemo: chosen?.isDemo ?? null, slug: chosen?.slug ?? null };
+          }
+          const words = fold([CONCERNS[i.concern], i.concernDetail].join(" ")).split(/\s+/).filter((w) => w.length > 2);
+          const best = realCoaches
+            .map((c) => ({ c, s: words.filter((w) => fold([c.title, c.bio, ...(c.focusAreas || [])].join(" ")).includes(w)).length }))
+            .sort((a, b) => b.s - a.s)[0];
+          return best && best.s > 0 ? { name: best.c.name, slug: best.c.slug, chosenByCustomer: false, isDemo: false } : null;
+        };
+        const rows = (inquiries || [])
+          .filter((i) => i.status === "new")
+          .map((i) => {
+            const waitingDays = Math.floor((now - new Date(i.createdAt).getTime()) / 86_400_000);
+            const cats = CONCERN_CATEGORIES[i.concern] || [];
+            const ranked = [...open].sort((a, b) => {
+              const ra = cats.indexOf(a.category), rb = cats.indexOf(b.category);
+              return (ra < 0 ? 99 : ra) - (rb < 0 ? 99 : rb);
+            });
+            const nameParts = String(i.name || "").trim().split(/\s+/);
+            return {
+              _id: i._id,
+              name: i.name,
+              callName: nameParts[nameParts.length - 1] || i.name,
+              age: i.age,
+              phone: i.phone,
+              email: i.email,
+              concern: CONCERNS[i.concern] || i.concern,
+              concernDetail: i.concernDetail || "",
+              registeredAt: i.createdAt,
+              waitingDays,
+              priority: waitingDays >= 3 ? "cao — đã chờ lâu" : waitingDays >= 1 ? "trung bình" : "mới đăng ký hôm nay",
+              suggestedPrograms: ranked
+                .filter((p) => !cats.length || cats.includes(p.category))
+                .slice(0, 2)
+                .map(summarizeProgram),
+              coach: pickCoach(i),
+            };
+          })
+          .sort((a, b) => b.waitingDays - a.waitingDays)
+          .slice(0, limit);
+        return json({
+          totalNew: (inquiries || []).filter((i) => i.status === "new").length,
+          returned: rows.length,
+          followups: rows,
+          afterContact: "Sau khi liên hệ, gọi update_inquiry_status với status=contacted.",
+        });
+      },
+    );
+
     tool(
       "inquiry_stats",
       {
@@ -1022,6 +1104,32 @@ export function buildServer({ admin = adminFromEnv() } = {}) {
       ],
     }),
   );
+
+  if (ADMIN) {
+    server.registerPrompt(
+      "cham_soc_khach_moi",
+      {
+        title: "Chăm sóc khách mới",
+        description: "[Quản trị] Soạn tin nhắn Zalo/SMS và gợi ý nội dung cuộc gọi cho từng khách đăng ký mới.",
+        argsSchema: { so_khach: z.string().optional().describe("Số khách tối đa, mặc định 10") },
+      },
+      ({ so_khach }) => ({
+        messages: [
+          {
+            role: "user",
+            content: {
+              type: "text",
+              text: `Gọi prepare_followups${so_khach ? ` với limit=${Number(so_khach) || 10}` : ""}. Với từng khách (ưu tiên khách chờ lâu), viết bằng tiếng Việt:
+1. Tin nhắn Zalo/SMS ngắn (≤ 400 ký tự), xưng hô bằng callName, ấm áp, nhắc đúng mối quan tâm của khách, giới thiệu Sunshine Center, mời một cuộc trò chuyện 15 phút; nếu có chương trình gợi ý thì nhắc nhẹ 1 chương trình (tên, lịch) — không ép mua.
+2. 3 câu hỏi mở để dùng khi gọi điện.
+Quy tắc: chỉ dùng dữ kiện tool trả về; không giới thiệu coach có isDemo=true như người thật; không chẩn đoán hay hứa chữa khỏi; nếu concernDetail có dấu hiệu khủng hoảng/tự hại, đánh dấu "CẦN GỌI NGAY" và khuyên kết nối chuyên gia y tế.
+Cuối cùng nhắc người dùng cập nhật trạng thái bằng update_inquiry_status sau khi liên hệ. Không tự gọi update_inquiry_status.`,
+            },
+          },
+        ],
+      }),
+    );
+  }
 
   server.registerPrompt(
     "soan_bai_fanpage",

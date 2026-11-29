@@ -284,3 +284,20 @@ test("SUNSHINE_DEBUG logs requests without bodies or keys", async () => {
   assert.match(err, /POST \/api\/inquiries → 200 \(\d+ms\)/);
   assert.doesNotMatch(err, /0935626186|k3y|m@x\.vn/);
 });
+
+test("admin: prepare_followups and cham_soc_khach_moi prompt", async () => {
+  const c = await connect(true);
+  const out = parse(await c.callTool({ name: "prepare_followups", arguments: {} }));
+  assert.equal(out.totalNew, 1);
+  const f = out.followups[0];
+  assert.equal(f.callName, "An");
+  assert.equal(f.waitingDays, 0);
+  assert.equal(f.priority, "mới đăng ký hôm nay");
+  assert.equal(f.suggestedPrograms[0].slug, "fansipan", "leo-nui matches su_nghiep_be_tac");
+  assert.equal(f.coach, null, "demo coaches are never auto-suggested");
+  const prompt = await c.getPrompt({ name: "cham_soc_khach_moi", arguments: { so_khach: "5" } });
+  assert.match(prompt.messages[0].content.text, /prepare_followups với limit=5/);
+  const pub = await connect(false);
+  const names = (await pub.listPrompts()).prompts.map((p) => p.name);
+  assert.ok(!names.includes("cham_soc_khach_moi"));
+});

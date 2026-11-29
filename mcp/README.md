@@ -23,6 +23,7 @@ MCP server cho phép trợ lý AI (Claude Desktop, Claude Code, Cursor…) tra c
 
 | Tool | Việc làm |
 |---|---|
+| `prepare_followups` | Danh sách khách mới cần gọi lại: số ngày chờ, ưu tiên, chương trình + coach phù hợp |
 | `list_inquiries`, `inquiry_stats` | Xem và thống kê khách đăng ký tư vấn |
 | `create_inquiry` | Ghi nhận khách gọi điện / nhắn fanpage |
 | `export_inquiries_csv` | Xuất danh sách khách ra CSV (mở bằng Excel/Sheets), có thể lưu thẳng ra file |
@@ -34,7 +35,7 @@ MCP server cho phép trợ lý AI (Claude Desktop, Claude Code, Cursor…) tra c
 | `create_testimonial`, `update_testimonial` | Thêm / sửa / ẩn / đưa lên trang chủ câu chuyện học viên, gắn chương trình bằng `programSlug` |
 | `upsert_core_value`, `delete_core_value` | Giá trị cốt lõi (xoá hẳn cần `confirm=true`) |
 
-**Prompt mẫu:** `tu_van_khach_hang` (tư vấn khách), `soan_bai_fanpage` (2 phương án bài đăng), `bao_cao_tuan` (báo cáo tuần, cần chế độ quản trị).
+**Prompt mẫu:** `tu_van_khach_hang` (tư vấn khách), `soan_bai_fanpage` (2 phương án bài đăng), `bao_cao_tuan` (báo cáo tuần) và `cham_soc_khach_moi` (tin nhắn Zalo/SMS + câu hỏi gọi điện cho từng khách mới) — hai prompt sau cần chế độ quản trị.
 **Resource:** `sunshine://company/overview`.
 
 ## Cài đặt

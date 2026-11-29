@@ -12,7 +12,7 @@
 - [x] Tool `draft_social_post`: gom dữ liệu chương trình + câu chuyện để soạn bài fanpage (prompt kèm dữ liệu)
 - [x] GitHub Actions chạy `npm test` cho thư mục mcp/
 - [x] Kiểm tra đầu vào chặt hơn (ObjectId, số điện thoại VN) và thông báo lỗi tiếng Việt rõ ràng
-- [ ] Prompt `cham_soc_khach_moi`: soạn tin nhắn gọi lại cho từng khách mới
+- [x] Prompt `cham_soc_khach_moi` (+ tool `prepare_followups`): soạn tin nhắn gọi lại cho từng khách mới
 - [x] Logging tuỳ chọn (`SUNSHINE_DEBUG`) ra stderr
 
 ## Thay đổi back-end (người dùng đã đồng ý, 2026-11-29)
