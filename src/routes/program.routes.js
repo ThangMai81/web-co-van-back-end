@@ -8,6 +8,7 @@ const {
   deleteProgram,
 } = require("../controllers/program.controller");
 const { createUploader } = require("../middleware/upload.middleware");
+const { requireAdmin } = require("../middleware/admin.middleware");
 
 const upload = createUploader("programs");
 const uploadFields = upload.fields([
@@ -21,8 +22,8 @@ router.get("/", getPrograms);
 router.get("/id/:id", getProgramById); // đặt trước /:slug để không bị nuốt mất
 router.get("/:slug", getProgramBySlug);
 
-router.post("/", uploadFields, createProgram);
-router.patch("/:id", uploadFields, updateProgram);
-router.delete("/:id", deleteProgram);
+router.post("/", requireAdmin, uploadFields, createProgram);
+router.patch("/:id", requireAdmin, uploadFields, updateProgram);
+router.delete("/:id", requireAdmin, deleteProgram);
 
 module.exports = router;
