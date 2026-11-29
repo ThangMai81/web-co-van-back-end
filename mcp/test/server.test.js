@@ -232,3 +232,24 @@ test("admin: course detail, testimonial and core value tools", async () => {
   r = parse(await c.callTool({ name: "hide_course", arguments: { id: "k1id" } }));
   assert.equal(r.data.path, "/api/courses/k1id");
 });
+
+test("draft_social_post builds brief from real data", async () => {
+  process.env.SUNSHINE_SITE_URL = "https://sunshinecenter.vn/";
+  const c = await connect(false);
+  delete process.env.SUNSHINE_SITE_URL;
+  const out = parse(await c.callTool({ name: "draft_social_post", arguments: { platform: "instagram", tone: "truyen_cam_hung" } }));
+  assert.equal(out.facts.title, "Chinh Phục Fansipan");
+  assert.equal(out.facts.seatsLeft, 15);
+  assert.match(out.facts.price, /3\.500\.000/);
+  assert.equal(out.facts.link, "https://sunshinecenter.vn/programs/fansipan");
+  assert.ok(out.brief.hashtags.includes("#LeoNui"));
+  assert.equal(out.brief.maxChars, 600);
+  const tiktok = parse(await c.callTool({ name: "draft_social_post", arguments: { programSlug: "fansipan", platform: "tiktok" } }));
+  assert.match(tiktok.brief.style, /kịch bản video/);
+  const missing = await c.callTool({ name: "draft_social_post", arguments: { programSlug: "missing" } });
+  assert.equal(missing.isError, true);
+  const prompts = (await c.listPrompts()).prompts.map((p) => p.name);
+  assert.ok(prompts.includes("soan_bai_fanpage"));
+  const msg = await c.getPrompt({ name: "soan_bai_fanpage", arguments: { chuong_trinh: "fansipan", nen_tang: "zalo" } });
+  assert.match(msg.messages[0].content.text, /programSlug="fansipan", platform="zalo"/);
+});

@@ -16,6 +16,7 @@ MCP server cho phép trợ lý AI (Claude Desktop, Claude Code, Cursor…) tra c
 | `list_testimonials`, `list_videos` | Câu chuyện học viên, thư viện video |
 | `get_registration_status` | Chương trình sắp tới: chỗ còn lại, tỉ lệ lấp đầy, số ngày tới hạn, cảnh báo cần xử lý |
 | `search_sunshine` | Tìm một lần trên chương trình, khóa học, coach, câu chuyện (không phân biệt dấu) |
+| `draft_social_post` | Gom dữ liệu thật của chương trình + câu chuyện + video thành brief viết bài Facebook / Instagram / TikTok / Zalo |
 | `recommend_offerings` | Từ mối quan tâm của khách, gợi ý chương trình / khóa học / coach |
 
 **Quản trị (chỉ bật khi `SUNSHINE_ADMIN=true`)**
@@ -33,7 +34,7 @@ MCP server cho phép trợ lý AI (Claude Desktop, Claude Code, Cursor…) tra c
 | `create_testimonial`, `update_testimonial` | Thêm / sửa / ẩn / đưa lên trang chủ câu chuyện học viên, gắn chương trình bằng `programSlug` |
 | `upsert_core_value`, `delete_core_value` | Giá trị cốt lõi (xoá hẳn cần `confirm=true`) |
 
-**Prompt mẫu:** `tu_van_khach_hang` (tư vấn khách), `bao_cao_tuan` (báo cáo tuần, cần chế độ quản trị).
+**Prompt mẫu:** `tu_van_khach_hang` (tư vấn khách), `soan_bai_fanpage` (2 phương án bài đăng), `bao_cao_tuan` (báo cáo tuần, cần chế độ quản trị).
 **Resource:** `sunshine://company/overview`.
 
 ## Cài đặt
@@ -51,6 +52,7 @@ Biến môi trường:
 | `SUNSHINE_ADMIN_KEY` | — | Khoá quản trị, phải trùng `ADMIN_API_KEY` của back-end (bắt buộc cho công cụ quản trị) |
 | `SUNSHINE_AUTH_TOKEN` | — | JWT cookie `token`, dành cho các route có `protect` |
 | `SUNSHINE_TIMEOUT_MS` | `60000` | Thời gian chờ (Render Free cần ~1 phút để thức dậy) |
+| `SUNSHINE_SITE_URL` | — | URL website (vd `https://sunshinecenter.vn`) để chèn link chương trình vào bài đăng |
 | `SUNSHINE_CACHE_MS` | `30000` | Giữ kết quả đọc trong bộ nhớ (0 = tắt). Ghi dữ liệu sẽ xoá bộ nhớ đệm |
 | `SUNSHINE_RETRIES` | `2` | Số lần tự thử lại khi back-end lỗi mạng / 502-504 (đang khởi động) |
 
@@ -112,7 +114,7 @@ Kết nối từ Claude Code: `claude mcp add --transport http sunshine-center h
 npm test
 ```
 
-Test dựng một back-end giả và gọi MCP server qua client MCP thật (stdio).
+Test dựng một back-end giả và gọi MCP server qua client MCP thật (stdio và HTTP). GitHub Actions (`.github/workflows/test.yml`) chạy test back-end và MCP cho mỗi PR.
 
 ## Bảo mật back-end
 

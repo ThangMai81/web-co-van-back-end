@@ -9,8 +9,8 @@
 - [x] Công cụ quản trị câu chuyện học viên (tạo/sửa/ẩn testimonial) và giá trị cốt lõi
 - [x] Công cụ quản trị chi tiết khóa học (giá, giáo trình, giảng viên) qua `/api/course-details/:courseId`
 - [x] `export_inquiries_csv`: xuất danh sách khách ra CSV để gọi lại
-- [ ] Tool `draft_social_post`: gom dữ liệu chương trình + câu chuyện để soạn bài fanpage (prompt kèm dữ liệu)
-- [ ] GitHub Actions chạy `npm test` cho thư mục mcp/
+- [x] Tool `draft_social_post`: gom dữ liệu chương trình + câu chuyện để soạn bài fanpage (prompt kèm dữ liệu)
+- [x] GitHub Actions chạy `npm test` cho thư mục mcp/
 - [ ] Kiểm tra đầu vào chặt hơn (ObjectId, số điện thoại VN) và thông báo lỗi tiếng Việt rõ ràng
 - [ ] Prompt `cham_soc_khach_moi`: soạn tin nhắn gọi lại cho từng khách mới
 - [ ] Logging tuỳ chọn (`SUNSHINE_DEBUG`) ra stderr

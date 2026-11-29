@@ -276,6 +276,95 @@ export function buildServer({ admin = adminFromEnv() } = {}) {
     },
   );
 
+  const PLATFORM_GUIDE = {
+    facebook: { maxChars: 1200, hashtags: 5, note: "Mở đầu bằng 1 câu chạm cảm xúc, chia đoạn ngắn, emoji vừa phải, kết bằng lời mời đăng ký + hotline." },
+    instagram: { maxChars: 600, hashtags: 10, note: "Câu đầu thật cuốn, caption ngắn, hashtag dồn cuối bài." },
+    tiktok: { maxChars: 300, hashtags: 5, note: "Viết dạng kịch bản video 30–45 giây: hook 3 giây đầu, 3 cảnh, lời kêu gọi cuối." },
+    zalo: { maxChars: 800, hashtags: 0, note: "Giọng thân mật như nhắn tin cho người quen, không hashtag." },
+  };
+  const TONES = {
+    am_ap: "ấm áp, gần gũi như gia đình",
+    truyen_cam_hung: "truyền cảm hứng, vượt giới hạn bản thân",
+    ngan_gon: "ngắn gọn, thông tin rõ ràng",
+    chua_lanh: "nhẹ nhàng, chữa lành, an toàn để trải lòng",
+  };
+
+  tool(
+    "draft_social_post",
+    {
+      title: "Chuẩn bị bài đăng mạng xã hội",
+      description:
+        "Gom dữ liệu thật (chương trình, câu chuyện học viên, video, hotline) thành bản brief để viết bài fanpage/Instagram/TikTok/Zalo cho một chương trình. Bỏ trống programSlug để lấy chương trình sắp diễn ra đang mở đăng ký gần nhất. Trả về dữ kiện + hướng dẫn; bạn viết bài từ đó, KHÔNG bịa thêm số liệu.",
+      inputSchema: {
+        programSlug: z.string().optional(),
+        platform: z.enum(Object.keys(PLATFORM_GUIDE)).optional().describe("Mặc định facebook"),
+        tone: z.enum(Object.keys(TONES)).optional().describe("Mặc định am_ap"),
+      },
+      annotations: { readOnlyHint: true },
+    },
+    async ({ programSlug, platform = "facebook", tone = "am_ap" }) => {
+      let program;
+      if (programSlug) {
+        program = unwrap(await get(`/api/programs/${encodeURIComponent(programSlug)}`));
+      } else {
+        const upcoming = (unwrap(await get("/api/programs", { query: { status: "upcoming" } })) || [])
+          .filter((p) => p.registration?.isOpen)
+          .sort((a, b) => new Date(a.dateStart || a.registration?.deadline || 8.64e15) - new Date(b.dateStart || b.registration?.deadline || 8.64e15));
+        program = upcoming[0];
+        if (!program) throw new Error("Không có chương trình nào đang mở đăng ký — truyền programSlug để viết về chương trình cụ thể.");
+      }
+      const [stories, videos] = await Promise.all([
+        get("/api/testimonials").then(unwrap).catch(() => []),
+        get("/api/videos").then(unwrap).catch(() => []),
+      ]);
+      const pid = String(program._id);
+      const related = (stories || []).filter((t) => String(t.program?._id ?? t.program ?? "") === pid);
+      const pickStories = (related.length ? related : (stories || []).filter((t) => t.isFeatured)).slice(0, 2);
+      const r = program.registration || {};
+      const seatsLeft = typeof r.seatsTotal === "number" ? r.seatsTotal - (r.seatsTaken || 0) : null;
+      const site = (process.env.SUNSHINE_SITE_URL || "").replace(/\/+$/, "");
+      const guide = PLATFORM_GUIDE[platform];
+      const base = ["SunshineCenter", "ChuaLanh", "HanhTrinhTimLaiChinhMinh"];
+      const byCat = { "leo-nui": ["LeoNui", "Trekking"], "trai-he": ["TraiHe"], workshop: ["Workshop"], "off-chua-lanh": ["OffChuaLanh"] };
+      const hashtags = [...base, ...(byCat[program.category] || [])].slice(0, guide.hashtags).map((h) => `#${h}`);
+      return json({
+        brief: {
+          platform,
+          tone: TONES[tone],
+          maxChars: guide.maxChars,
+          style: guide.note,
+          rules: [
+            "Chỉ dùng dữ kiện trong `facts`; thiếu thì bỏ qua, không bịa giá/ngày/số chỗ.",
+            "Giữ giọng Sunshine Center: tỉnh thức, trí tuệ, yêu thương.",
+            "Câu chuyện học viên: chỉ trích dẫn phần quote/story có sẵn, ghi tên như trong dữ liệu.",
+            "Không hứa hẹn kết quả chữa bệnh/tâm lý.",
+          ],
+          hashtags,
+        },
+        facts: {
+          title: program.title,
+          category: PROGRAM_CATEGORIES[program.category] || program.category,
+          theme: program.theme || null,
+          schedule: program.schedule,
+          location: program.location || null,
+          format: program.format,
+          highlights: (program.highlights || []).slice(0, 5),
+          stats: program.stats || [],
+          price: vnd(r.price),
+          seatsLeft,
+          deadline: r.deadline || null,
+          registrationOpen: !!r.isOpen,
+          hotline: r.contactPhone || "0935 626 186",
+          link: site && program.slug ? `${site}/programs/${program.slug}` : null,
+          coverImage: program.coverImage || null,
+          video: program.videoUrl || null,
+        },
+        testimonials: pickStories.map((t) => ({ name: t.name, quote: t.quote || null, story: t.story ? String(t.story).slice(0, 400) : null })),
+        moreVideos: (videos || []).slice(0, 2).map((v) => ({ title: v.title, url: `https://www.youtube.com/watch?v=${v.youtubeId}` })),
+      });
+    },
+  );
+
   tool(
     "get_registration_status",
     {
@@ -914,6 +1003,29 @@ export function buildServer({ admin = adminFromEnv() } = {}) {
           content: {
             type: "text",
             text: "Gọi inquiry_stats với days=7, list_inquiries với status=new, và list_programs với status=upcoming. Viết báo cáo tuần ngắn gọn bằng tiếng Việt: số đăng ký mới, mối quan tâm nổi bật, khách chưa được liên hệ cần gọi lại, chương trình sắp diễn ra còn bao nhiêu chỗ và hạn đăng ký.",
+          },
+        },
+      ],
+    }),
+  );
+
+  server.registerPrompt(
+    "soan_bai_fanpage",
+    {
+      title: "Soạn bài đăng fanpage",
+      description: "Viết bài quảng bá chương trình từ dữ liệu thật (dùng draft_social_post).",
+      argsSchema: {
+        chuong_trinh: z.string().optional().describe("Slug chương trình; bỏ trống = chương trình đang mở đăng ký gần nhất"),
+        nen_tang: z.string().optional().describe("facebook | instagram | tiktok | zalo"),
+      },
+    },
+    ({ chuong_trinh, nen_tang }) => ({
+      messages: [
+        {
+          role: "user",
+          content: {
+            type: "text",
+            text: `Gọi draft_social_post${chuong_trinh ? ` với programSlug="${chuong_trinh}"` : ""}${nen_tang ? `, platform="${nen_tang}"` : ""}. Viết 2 phương án bài đăng tiếng Việt theo đúng brief (độ dài, giọng, quy tắc), dùng hashtag gợi ý. Cuối cùng liệt kê những dữ kiện còn thiếu mà nên bổ sung trước khi đăng.`,
           },
         },
       ],
