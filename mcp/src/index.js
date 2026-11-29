@@ -6,7 +6,7 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
-import { request, unwrap, baseUrl } from "./api.js";
+import { request, get, write, unwrap, baseUrl } from "./api.js";
 import {
   COMPANY_OVERVIEW,
   PROGRAM_CATEGORIES,
@@ -101,7 +101,7 @@ tool(
   async () => {
     let coreValues = [];
     try {
-      coreValues = unwrap(await request("/api/core-values", { timeoutMs: 15_000 })) || [];
+      coreValues = unwrap(await get("/api/core-values", { timeoutMs: 15_000 })) || [];
     } catch {
       /* không bắt buộc */
     }
@@ -143,7 +143,7 @@ tool(
     annotations: { readOnlyHint: true },
   },
   async ({ status, category, sort, openOnly }) => {
-    let items = unwrap(await request("/api/programs", { query: { status, category, sort } })) || [];
+    let items = unwrap(await get("/api/programs", { query: { status, category, sort } })) || [];
     items = items.map(summarizeProgram);
     if (openOnly) items = items.filter((p) => p.registration.isOpen);
     return json({ count: items.length, programs: items });
@@ -158,7 +158,7 @@ tool(
     inputSchema: { slug: z.string().min(1) },
     annotations: { readOnlyHint: true },
   },
-  async ({ slug }) => json(unwrap(await request(`/api/programs/${encodeURIComponent(slug)}`))),
+  async ({ slug }) => json(unwrap(await get(`/api/programs/${encodeURIComponent(slug)}`))),
 );
 
 tool(
@@ -174,7 +174,7 @@ tool(
     annotations: { readOnlyHint: true },
   },
   async ({ search, category, sort }) => {
-    const items = unwrap(await request("/api/courses", { query: { search, category, sort } })) || [];
+    const items = unwrap(await get("/api/courses", { query: { search, category, sort } })) || [];
     return json({ count: items.length, courses: items.map((c) => ({ ...c, priceLabel: vnd(c.price) })) });
   },
 );
@@ -187,7 +187,7 @@ tool(
     inputSchema: { slug: z.string().min(1) },
     annotations: { readOnlyHint: true },
   },
-  async ({ slug }) => json(unwrap(await request(`/api/courses/${encodeURIComponent(slug)}`))),
+  async ({ slug }) => json(unwrap(await get(`/api/courses/${encodeURIComponent(slug)}`))),
 );
 
 tool(
@@ -203,7 +203,7 @@ tool(
     annotations: { readOnlyHint: true },
   },
   async ({ focus, includeDemo = true }) => {
-    let items = unwrap(await request("/api/coaches")) || [];
+    let items = unwrap(await get("/api/coaches")) || [];
     if (!includeDemo) items = items.filter((c) => !c.isDemo);
     if (focus) {
       const q = focus.toLowerCase();
@@ -223,7 +223,7 @@ tool(
     inputSchema: { slug: z.string().min(1) },
     annotations: { readOnlyHint: true },
   },
-  async ({ slug }) => json(unwrap(await request(`/api/coaches/${encodeURIComponent(slug)}`))),
+  async ({ slug }) => json(unwrap(await get(`/api/coaches/${encodeURIComponent(slug)}`))),
 );
 
 tool(
@@ -238,7 +238,7 @@ tool(
     annotations: { readOnlyHint: true },
   },
   async ({ featuredOnly, limit }) => {
-    let items = unwrap(await request(featuredOnly ? "/api/testimonials/featured" : "/api/testimonials")) || [];
+    let items = unwrap(await get(featuredOnly ? "/api/testimonials/featured" : "/api/testimonials")) || [];
     if (limit) items = items.slice(0, limit);
     return json({
       count: items.length,
@@ -263,10 +263,62 @@ tool(
     annotations: { readOnlyHint: true },
   },
   async () => {
-    const items = unwrap(await request("/api/videos")) || [];
+    const items = unwrap(await get("/api/videos")) || [];
     return json(
       items.map((v) => ({ ...v, url: `https://www.youtube.com/watch?v=${v.youtubeId}` })),
     );
+  },
+);
+
+// Bỏ dấu tiếng Việt để tìm kiếm "fansipan" khớp "Fansipan", "chua lanh" khớp "chữa lành".
+const fold = (s) =>
+  String(s ?? "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/đ/g, "d")
+    .replace(/Đ/g, "D")
+    .toLowerCase();
+
+tool(
+  "search_sunshine",
+  {
+    title: "Tìm kiếm tổng hợp",
+    description:
+      "Tìm một lần trên chương trình, khóa học, coach và câu chuyện học viên (không phân biệt dấu). Dùng khi chưa biết thông tin nằm ở đâu.",
+    inputSchema: {
+      query: z.string().min(2).describe("Từ khoá, vd 'fansipan', 'cha me', 'chữa lành'"),
+      limit: z.number().int().min(1).max(20).optional().describe("Số kết quả mỗi loại, mặc định 5"),
+    },
+    annotations: { readOnlyHint: true },
+  },
+  async ({ query, limit = 5 }) => {
+    const terms = fold(query).split(/\s+/).filter(Boolean);
+    const rank = (items, fields) =>
+      (items || [])
+        .map((it) => {
+          const hay = fold(fields(it).flat().join(" "));
+          const score = terms.reduce((n, t) => n + (hay.includes(t) ? 1 : 0), 0);
+          return { it, score };
+        })
+        .filter((x) => x.score === terms.length)
+        .slice(0, limit)
+        .map((x) => x.it);
+    const safe = (p) => p.then(unwrap).catch(() => []);
+    const [programs, courses, coaches, stories] = await Promise.all([
+      safe(get("/api/programs")),
+      safe(get("/api/courses")),
+      safe(get("/api/coaches")),
+      safe(get("/api/testimonials")),
+    ]);
+    const result = {
+      query,
+      programs: rank(programs, (p) => [p.title, p.theme, p.location, p.description, p.highlights || [], PROGRAM_CATEGORIES[p.category] || ""]).map(summarizeProgram),
+      courses: rank(courses, (c) => [c.title, c.slogan, c.targetAudience, c.category || ""]).map((c) => ({ slug: c.slug, title: c.title, slogan: c.slogan, price: vnd(c.price) })),
+      coaches: rank(coaches, (c) => [c.name, c.title, c.bio, c.approach, c.focusAreas || []]).map(summarizeCoach),
+      testimonials: rank(stories, (t) => [t.name, t.quote, t.story, t.program?.title || ""]).map((t) => ({ _id: t._id, name: t.name, quote: t.quote, program: t.program?.title || null })),
+    };
+    result.total = result.programs.length + result.courses.length + result.coaches.length + result.testimonials.length;
+    return json(result);
   },
 );
 
@@ -284,9 +336,9 @@ tool(
   },
   async ({ concern, note }) => {
     const [programs, courses, coaches] = await Promise.all([
-      request("/api/programs", { query: { status: "upcoming" } }).then(unwrap).catch(() => []),
-      request("/api/courses").then(unwrap).catch(() => []),
-      request("/api/coaches").then(unwrap).catch(() => []),
+      get("/api/programs", { query: { status: "upcoming" } }).then(unwrap).catch(() => []),
+      get("/api/courses").then(unwrap).catch(() => []),
+      get("/api/coaches").then(unwrap).catch(() => []),
     ]);
     const keywords = [CONCERNS[concern], note]
       .filter(Boolean)
@@ -312,7 +364,7 @@ tool(
 
 // ---------- công cụ quản trị (SUNSHINE_ADMIN=true) ----------
 if (ADMIN) {
-  const fetchInquiries = async () => unwrap(await request("/api/inquiries")) || [];
+  const fetchInquiries = async () => unwrap(await get("/api/inquiries", { fresh: true })) || [];
 
   tool(
     "list_inquiries",
@@ -399,7 +451,7 @@ if (ADMIN) {
         coachName: z.string().optional(),
       },
     },
-    async (args) => json(unwrap(await request("/api/inquiries", { method: "POST", body: args }))),
+    async (args) => json(unwrap(await write("/api/inquiries", "POST", args))),
   );
 
   const programFields = {
@@ -446,7 +498,7 @@ if (ADMIN) {
         description: programFields.description,
       },
     },
-    async (args) => json(unwrap(await request("/api/programs", { method: "POST", body: args }))),
+    async (args) => json(unwrap(await write("/api/programs", "POST", args))),
   );
 
   tool(
@@ -459,7 +511,7 @@ if (ADMIN) {
       annotations: { idempotentHint: true },
     },
     async ({ id, ...changes }) =>
-      json(unwrap(await request(`/api/programs/${encodeURIComponent(id)}`, { method: "PATCH", body: changes }))),
+      json(unwrap(await write(`/api/programs/${encodeURIComponent(id)}`, "PATCH", changes))),
   );
 
   tool(
@@ -470,7 +522,7 @@ if (ADMIN) {
       inputSchema: { id: z.string().min(1) },
       annotations: { destructiveHint: true, idempotentHint: true },
     },
-    async ({ id }) => json(await request(`/api/programs/${encodeURIComponent(id)}`, { method: "DELETE" })),
+    async ({ id }) => json(await write(`/api/programs/${encodeURIComponent(id)}`, "DELETE")),
   );
 
   const courseFields = {
@@ -493,7 +545,7 @@ if (ADMIN) {
       description: "[Quản trị] Tạo khóa học mới (thông tin cơ bản). slug bắt buộc, viết thường không dấu.",
       inputSchema: { ...optional(courseFields), title: courseFields.title, slug: courseFields.slug },
     },
-    async (args) => json(unwrap(await request("/api/courses", { method: "POST", body: args }))),
+    async (args) => json(unwrap(await write("/api/courses", "POST", args))),
   );
 
   tool(
@@ -505,7 +557,7 @@ if (ADMIN) {
       annotations: { idempotentHint: true },
     },
     async ({ id, ...changes }) =>
-      json(unwrap(await request(`/api/courses/${encodeURIComponent(id)}`, { method: "PUT", body: changes }))),
+      json(unwrap(await write(`/api/courses/${encodeURIComponent(id)}`, "PUT", changes))),
   );
 
   tool(
@@ -524,7 +576,7 @@ if (ADMIN) {
     async ({ youtube, ...rest }) => {
       const m = youtube.match(/(?:v=|youtu\.be\/|embed\/|shorts\/)([\w-]{11})/);
       const youtubeId = m ? m[1] : youtube.trim();
-      return json(unwrap(await request("/api/videos", { method: "POST", body: { ...rest, youtubeId } })));
+      return json(unwrap(await write("/api/videos", "POST", { ...rest, youtubeId })));
     },
   );
 
@@ -544,7 +596,7 @@ if (ADMIN) {
       annotations: { idempotentHint: true },
     },
     async ({ id, ...changes }) =>
-      json(unwrap(await request(`/api/videos/${encodeURIComponent(id)}`, { method: "PUT", body: changes }))),
+      json(unwrap(await write(`/api/videos/${encodeURIComponent(id)}`, "PUT", changes))),
   );
 }
 

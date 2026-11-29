@@ -14,6 +14,7 @@ MCP server cho phép trợ lý AI (Claude Desktop, Claude Code, Cursor…) tra c
 | `list_courses`, `get_course` | Khóa học, giáo trình, đánh giá |
 | `list_coaches`, `get_coach` | Đội ngũ coach, lọc theo lĩnh vực |
 | `list_testimonials`, `list_videos` | Câu chuyện học viên, thư viện video |
+| `search_sunshine` | Tìm một lần trên chương trình, khóa học, coach, câu chuyện (không phân biệt dấu) |
 | `recommend_offerings` | Từ mối quan tâm của khách, gợi ý chương trình / khóa học / coach |
 
 **Quản trị (chỉ bật khi `SUNSHINE_ADMIN=true`)**
@@ -43,6 +44,8 @@ Biến môi trường:
 | `SUNSHINE_ADMIN` | tắt | `true` để bật công cụ quản trị |
 | `SUNSHINE_AUTH_TOKEN` | — | JWT cookie `token`, dành cho các route có `protect` |
 | `SUNSHINE_TIMEOUT_MS` | `60000` | Thời gian chờ (Render Free cần ~1 phút để thức dậy) |
+| `SUNSHINE_CACHE_MS` | `30000` | Giữ kết quả đọc trong bộ nhớ (0 = tắt). Ghi dữ liệu sẽ xoá bộ nhớ đệm |
+| `SUNSHINE_RETRIES` | `2` | Số lần tự thử lại khi back-end lỗi mạng / 502-504 (đang khởi động) |
 
 ### Claude Code
 

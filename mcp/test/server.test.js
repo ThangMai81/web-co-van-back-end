@@ -18,6 +18,7 @@ const inquiries = [
   { _id: "i2", name: "Bình", phone: "0900000001", email: "b@x.vn", age: 40, concern: "lam_cha_me_tot_hon", status: "contacted", createdAt: new Date().toISOString() },
 ];
 const received = [];
+let flaky = 0;
 
 const backend = http.createServer(async (req, res) => {
   let body = "";
@@ -37,6 +38,12 @@ const backend = http.createServer(async (req, res) => {
   if (url.pathname === "/api/core-values") return send(200, { data: [{ title: "Yêu thương" }] });
   if (url.pathname === "/api/inquiries" && req.method === "GET") return send(200, { success: true, data: inquiries });
   if (url.pathname === "/api/videos" && req.method === "POST") return send(201, { data: JSON.parse(body) });
+  if (url.pathname === "/api/testimonials") return send(200, { data: [{ _id: "t1", name: "Chị Hoa", quote: "Tôi đã chữa lành", story: "Sau chuyến Fansipan...", program: { title: "Chinh Phục Fansipan" } }] });
+  if (url.pathname === "/api/videos" && req.method === "GET") {
+    flaky++;
+    if (flaky === 1) return send(503, { message: "waking up" });
+    return send(200, { data: [{ _id: "v1", title: "Video", youtubeId: "dQw4w9WgXcQ" }] });
+  }
   if (url.pathname === "/api/programs/missing") return send(404, { message: "Không tìm thấy chương trình" });
   send(404, { message: "not found" });
 });
@@ -48,7 +55,7 @@ async function connect(admin) {
   const transport = new StdioClientTransport({
     command: process.execPath,
     args: [fileURLToPath(new URL("../src/index.js", import.meta.url))],
-    env: { ...process.env, SUNSHINE_API_URL: apiUrl, SUNSHINE_ADMIN: admin ? "true" : "" },
+    env: { ...process.env, SUNSHINE_API_URL: apiUrl, SUNSHINE_ADMIN: admin ? "true" : "", SUNSHINE_RETRY_DELAY_MS: "10" },
     stderr: "ignore",
   });
   const client = new Client({ name: "test", version: "0" });
@@ -123,4 +130,25 @@ test("admin: add_video extracts YouTube id; update_program sends PATCH", async (
   const last = received.at(-1);
   assert.equal(last.method, "PATCH");
   assert.deepEqual(last.body, { featured: true });
+});
+
+test("retries transient 503 then caches GET results", async () => {
+  const c = await connect(false);
+  const first = parse(await c.callTool({ name: "list_videos", arguments: {} }));
+  assert.equal(first[0].url, "https://www.youtube.com/watch?v=dQw4w9WgXcQ");
+  const before = received.filter((r) => r.url === "/api/videos").length;
+  await c.callTool({ name: "list_videos", arguments: {} });
+  assert.equal(received.filter((r) => r.url === "/api/videos").length, before, "second call served from cache");
+  assert.equal(flaky, 2);
+});
+
+test("search_sunshine matches without diacritics across types", async () => {
+  const c = await connect(false);
+  const out = parse(await c.callTool({ name: "search_sunshine", arguments: { query: "fansipan" } }));
+  assert.equal(out.programs[0].slug, "fansipan");
+  assert.equal(out.testimonials[0].name, "Chị Hoa");
+  const out2 = parse(await c.callTool({ name: "search_sunshine", arguments: { query: "chua lanh" } }));
+  assert.equal(out2.testimonials.length, 1);
+  const none = parse(await c.callTool({ name: "search_sunshine", arguments: { query: "khongtontai" } }));
+  assert.equal(none.total, 0);
 });

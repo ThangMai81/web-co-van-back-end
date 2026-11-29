@@ -68,6 +68,50 @@ export async function request(path, opts = {}) {
   return data;
 }
 
+// ---------- bộ nhớ đệm + thử lại ----------
+const CACHE_MS = process.env.SUNSHINE_CACHE_MS === undefined ? 30_000 : Number(process.env.SUNSHINE_CACHE_MS);
+const RETRIES = process.env.SUNSHINE_RETRIES === undefined ? 2 : Number(process.env.SUNSHINE_RETRIES);
+const RETRY_DELAY_MS = process.env.SUNSHINE_RETRY_DELAY_MS === undefined ? 3_000 : Number(process.env.SUNSHINE_RETRY_DELAY_MS);
+const cache = new Map();
+
+const isTransient = (err) => err instanceof ApiError && (err.status === 0 || [502, 503, 504].includes(err.status));
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/**
+ * GET có bộ nhớ đệm ngắn hạn và tự thử lại khi back-end đang khởi động (lỗi mạng / 502-504).
+ * @param {string} path
+ * @param {{query?: Record<string, unknown>, timeoutMs?: number, fresh?: boolean}} [opts]
+ */
+export async function get(path, opts = {}) {
+  const key = path + "?" + JSON.stringify(opts.query || {});
+  const hit = cache.get(key);
+  if (!opts.fresh && CACHE_MS > 0 && hit && Date.now() - hit.at < CACHE_MS) return hit.value;
+  let lastErr;
+  for (let attempt = 0; attempt <= RETRIES; attempt++) {
+    try {
+      const value = await request(path, { query: opts.query, timeoutMs: opts.timeoutMs });
+      if (CACHE_MS > 0) cache.set(key, { value, at: Date.now() });
+      return value;
+    } catch (err) {
+      lastErr = err;
+      if (!isTransient(err) || attempt === RETRIES) break;
+      await sleep(RETRY_DELAY_MS * (attempt + 1));
+    }
+  }
+  throw lastErr;
+}
+
+/** Thao tác ghi (POST/PUT/PATCH/DELETE): không thử lại, xoá bộ nhớ đệm sau khi thành công. */
+export async function write(path, method, body) {
+  const value = await request(path, { method, body });
+  cache.clear();
+  return value;
+}
+
+export function clearCache() {
+  cache.clear();
+}
+
 /** Hầu hết endpoint trả `{ data: ... }`; lấy phần data. */
 export function unwrap(payload) {
   if (payload && typeof payload === "object" && "data" in payload) return payload.data;
