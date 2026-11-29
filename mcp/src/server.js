@@ -731,6 +731,149 @@ export function buildServer({ admin = adminFromEnv() } = {}) {
       async ({ id, ...changes }) =>
         json(unwrap(await write(`/api/videos/${encodeURIComponent(id)}`, "PUT", changes))),
     );
+
+    tool(
+      "hide_course",
+      {
+        title: "Ẩn khóa học",
+        description: "[Quản trị] Ẩn (xoá mềm) khóa học theo _id — đặt isActive=false, bật lại bằng update_course.",
+        inputSchema: { id: z.string().min(1) },
+        annotations: { destructiveHint: true, idempotentHint: true },
+      },
+      async ({ id }) => json(await write(`/api/courses/${encodeURIComponent(id)}`, "DELETE")),
+    );
+
+    // ----- chi tiết khóa học -----
+    async function resolveCourseId({ courseId, courseSlug }) {
+      if (courseId) return courseId;
+      if (!courseSlug) throw new Error("Cần courseId hoặc courseSlug");
+      const courses = unwrap(await get("/api/courses", { fresh: true })) || [];
+      const found = courses.find((c) => c.slug === courseSlug);
+      if (!found) throw new Error(`Không tìm thấy khóa học có slug "${courseSlug}"`);
+      return found._id;
+    }
+
+    const lessonSchema = z.object({
+      title: z.string().min(1),
+      format: z.enum(["online", "offline"]).optional(),
+      scheduledAt: z.string().optional().describe("ISO date"),
+      durationHours: z.number().min(0).optional(),
+    });
+
+    tool(
+      "upsert_course_detail",
+      {
+        title: "Cập nhật chi tiết khóa học",
+        description:
+          "[Quản trị] Tạo/cập nhật phần chi tiết của khóa học (giá, giảng viên, giáo trình, lợi ích, ảnh, video). Chỉ gửi trường cần đổi; các mảng (curriculum, benefits, descriptionBullets) được thay thế toàn bộ.",
+        inputSchema: {
+          courseId: z.string().optional(),
+          courseSlug: z.string().optional().describe("Dùng thay courseId"),
+          category: z.string().optional(),
+          price: z.number().min(0).optional(),
+          originalPrice: z.number().min(0).optional(),
+          durationLabel: z.string().optional().describe("vd '2 tháng'"),
+          totalDurationLabel: z.string().optional().describe("vd '8 tiếng'"),
+          thumbnail: z.string().url().optional(),
+          videoUrl: z.string().optional(),
+          instructor: z.object({ name: z.string().optional(), title: z.string().optional(), avatar: z.string().optional() }).optional(),
+          descriptionBullets: z.array(z.string()).optional(),
+          benefits: z.array(z.string()).optional(),
+          curriculum: z.array(z.object({ title: z.string().min(1), lessons: z.array(lessonSchema).optional() })).optional(),
+        },
+        annotations: { idempotentHint: true },
+      },
+      async ({ courseId, courseSlug, ...changes }) => {
+        if (changes.originalPrice !== undefined && changes.price !== undefined && changes.originalPrice < changes.price) {
+          throw new Error("originalPrice (giá gốc) phải lớn hơn hoặc bằng price (giá bán)");
+        }
+        const id = await resolveCourseId({ courseId, courseSlug });
+        return json(unwrap(await write(`/api/course-details/${encodeURIComponent(id)}`, "PUT", changes)));
+      },
+    );
+
+    // ----- câu chuyện học viên -----
+    async function resolveProgramId({ programId, programSlug }) {
+      if (programId) return programId;
+      if (!programSlug) return undefined;
+      const p = unwrap(await get(`/api/programs/${encodeURIComponent(programSlug)}`, { fresh: true }));
+      if (!p?._id) throw new Error(`Không tìm thấy chương trình có slug "${programSlug}"`);
+      return p._id;
+    }
+
+    const testimonialFields = {
+      name: z.string().min(1).describe("Tên người chia sẻ"),
+      quote: z.string().optional().describe("Câu trích ngắn"),
+      story: z.string().min(1).describe("Nội dung câu chuyện"),
+      image: z.string().url().optional(),
+      programId: z.string().optional(),
+      programSlug: z.string().optional().describe("Gắn với chương trình (dùng thay programId)"),
+      isFeatured: z.boolean().optional().describe("Hiện ở trang chủ"),
+      isActive: z.boolean().optional(),
+    };
+
+    tool(
+      "create_testimonial",
+      {
+        title: "Thêm câu chuyện học viên",
+        description:
+          "[Quản trị] Thêm câu chuyện chuyển hoá của học viên. Chỉ đăng khi đã có sự đồng ý của người chia sẻ.",
+        inputSchema: testimonialFields,
+      },
+      async ({ programId, programSlug, ...data }) => {
+        const program = await resolveProgramId({ programId, programSlug });
+        return json(unwrap(await write("/api/testimonials", "POST", { ...data, ...(program ? { program } : {}) })));
+      },
+    );
+
+    tool(
+      "update_testimonial",
+      {
+        title: "Sửa / ẩn câu chuyện",
+        description: "[Quản trị] Sửa câu chuyện theo _id (lấy từ list_testimonials). isActive=false để ẩn, isFeatured để đưa lên trang chủ.",
+        inputSchema: {
+          id: z.string().min(1),
+          ...Object.fromEntries(Object.entries(testimonialFields).map(([k, v]) => [k, v.optional()])),
+        },
+        annotations: { idempotentHint: true },
+      },
+      async ({ id, programId, programSlug, ...changes }) => {
+        const program = await resolveProgramId({ programId, programSlug });
+        if (program) changes.program = program;
+        return json(unwrap(await write(`/api/testimonials/${encodeURIComponent(id)}`, "PUT", changes)));
+      },
+    );
+
+    // ----- giá trị cốt lõi -----
+    tool(
+      "upsert_core_value",
+      {
+        title: "Thêm / sửa giá trị cốt lõi",
+        description: "[Quản trị] Không có id → thêm mới (cần title, colorTag). Có id → sửa các trường gửi lên.",
+        inputSchema: {
+          id: z.string().optional(),
+          title: z.string().optional(),
+          colorTag: z.string().regex(/^#[0-9a-fA-F]{3,8}$/, "colorTag phải là mã màu hex, vd #ffcc00").optional(),
+          order: z.number().optional(),
+        },
+      },
+      async ({ id, ...data }) => {
+        if (id) return json(unwrap(await write(`/api/core-values/${encodeURIComponent(id)}`, "PATCH", data)));
+        if (!data.title || !data.colorTag) throw new Error("Thêm mới cần title và colorTag");
+        return json(unwrap(await write("/api/core-values", "POST", data)));
+      },
+    );
+
+    tool(
+      "delete_core_value",
+      {
+        title: "Xoá giá trị cốt lõi",
+        description: "[Quản trị] XOÁ HẲN một giá trị cốt lõi (không khôi phục được). Phải truyền confirm=true.",
+        inputSchema: { id: z.string().min(1), confirm: z.literal(true).describe("Xác nhận xoá vĩnh viễn") },
+        annotations: { destructiveHint: true },
+      },
+      async ({ id }) => json(await write(`/api/core-values/${encodeURIComponent(id)}`, "DELETE")),
+    );
   }
 
   // ---------- prompt mẫu ----------

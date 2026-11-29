@@ -34,11 +34,11 @@ const backend = http.createServer(async (req, res) => {
   if (url.pathname === "/api/programs/fansipan") return send(200, { data: programs[0] });
   if (url.pathname.startsWith("/api/programs/") && req.method === "PATCH") return send(200, { data: { _id: "p1", ...JSON.parse(body) } });
   if (url.pathname === "/api/coaches") return send(200, { data: [{ slug: "c1", name: "Coach Một", title: "Coach sự nghiệp", focusAreas: ["Sự nghiệp"], isDemo: true }] });
-  if (url.pathname === "/api/courses") return send(200, { data: [{ slug: "k1", title: "Khóa 1", price: 990000 }] });
-  if (url.pathname === "/api/core-values") return send(200, { data: [{ title: "Yêu thương" }] });
+  if (url.pathname === "/api/courses" && req.method === "GET") return send(200, { data: [{ _id: "k1id", slug: "k1", title: "Khóa 1", price: 990000 }] });
+  if (url.pathname === "/api/core-values" && req.method === "GET") return send(200, { data: [{ title: "Yêu thương" }] });
   if (url.pathname === "/api/inquiries" && req.method === "GET") return send(200, { success: true, data: inquiries });
   if (url.pathname === "/api/videos" && req.method === "POST") return send(201, { data: JSON.parse(body) });
-  if (url.pathname === "/api/testimonials") return send(200, { data: [{ _id: "t1", name: "Chị Hoa", quote: "Tôi đã chữa lành", story: "Sau chuyến Fansipan...", program: { title: "Chinh Phục Fansipan" } }] });
+  if (url.pathname === "/api/testimonials" && req.method === "GET") return send(200, { data: [{ _id: "t1", name: "Chị Hoa", quote: "Tôi đã chữa lành", story: "Sau chuyến Fansipan...", program: { title: "Chinh Phục Fansipan" } }] });
   if (url.pathname === "/api/videos" && req.method === "GET") {
     flaky++;
     if (flaky === 1) return send(503, { message: "waking up" });
@@ -49,6 +49,8 @@ const backend = http.createServer(async (req, res) => {
     return send(200, { data: { _id: url.pathname.split("/")[3], name: "An", status: JSON.parse(body).status } });
   }
   if (url.pathname === "/api/programs/missing") return send(404, { message: "Không tìm thấy chương trình" });
+  // Ghi dữ liệu khác: trả lại đường dẫn + body để test kiểm tra
+  if (req.method !== "GET") return send(200, { data: { path: url.pathname, method: req.method, body: body ? JSON.parse(body) : null } });
   send(404, { message: "not found" });
 });
 
@@ -198,4 +200,35 @@ test("admin: export_inquiries_csv escapes cells and writes file safely", async (
   assert.match(again.content[0].text, /đã tồn tại/);
   const rel = await c.callTool({ name: "export_inquiries_csv", arguments: { outputPath: "khach.csv" } });
   assert.equal(rel.isError, true);
+});
+
+test("admin: course detail, testimonial and core value tools", async () => {
+  const c = await connect(true);
+  let r = parse(await c.callTool({ name: "upsert_course_detail", arguments: { courseSlug: "k1", price: 990000, curriculum: [{ title: "Chương 1", lessons: [{ title: "Bài 1" }] }] } }));
+  assert.equal(r.path, "/api/course-details/k1id");
+  assert.equal(r.method, "PUT");
+  assert.equal(r.body.curriculum[0].lessons[0].title, "Bài 1");
+  const badPrice = await c.callTool({ name: "upsert_course_detail", arguments: { courseId: "x", price: 500, originalPrice: 100 } });
+  assert.equal(badPrice.isError, true);
+  const noCourse = await c.callTool({ name: "upsert_course_detail", arguments: { courseSlug: "nope" } });
+  assert.match(noCourse.content[0].text, /Không tìm thấy khóa học/);
+
+  r = parse(await c.callTool({ name: "create_testimonial", arguments: { name: "Lan", story: "Câu chuyện", programSlug: "fansipan" } }));
+  assert.equal(r.path, "/api/testimonials");
+  assert.equal(r.body.program, "p1");
+  r = parse(await c.callTool({ name: "update_testimonial", arguments: { id: "t1", isFeatured: true } }));
+  assert.deepEqual(r.body, { isFeatured: true });
+
+  r = parse(await c.callTool({ name: "upsert_core_value", arguments: { title: "Tỉnh thức", colorTag: "#ffcc00" } }));
+  assert.equal(r.method, "POST");
+  r = parse(await c.callTool({ name: "upsert_core_value", arguments: { id: "cv1", order: 2 } }));
+  assert.equal(r.method, "PATCH");
+  const missing = await c.callTool({ name: "upsert_core_value", arguments: { title: "X" } });
+  assert.equal(missing.isError, true);
+  const noConfirm = await c.callTool({ name: "delete_core_value", arguments: { id: "cv1" } });
+  assert.equal(noConfirm.isError, true);
+  r = parse(await c.callTool({ name: "delete_core_value", arguments: { id: "cv1", confirm: true } }));
+  assert.equal(r.data.method, "DELETE");
+  r = parse(await c.callTool({ name: "hide_course", arguments: { id: "k1id" } }));
+  assert.equal(r.data.path, "/api/courses/k1id");
 });

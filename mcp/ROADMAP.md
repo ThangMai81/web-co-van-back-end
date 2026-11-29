@@ -6,8 +6,8 @@
 - [x] Tool `search_sunshine`: tìm một lần trên chương trình, khóa học, coach, câu chuyện
 - [x] Tool `get_registration_status`: chương trình đang mở đăng ký, chỗ còn lại, số ngày tới hạn, cảnh báo sắp hết chỗ
 - [x] Chế độ HTTP (Streamable HTTP, `--http`) để deploy MCP lên server, dùng cho chatbot web/fanpage, có bảo vệ bằng token
-- [ ] Công cụ quản trị câu chuyện học viên (tạo/sửa/ẩn testimonial) và giá trị cốt lõi
-- [ ] Công cụ quản trị chi tiết khóa học (giá, giáo trình, giảng viên) qua `/api/course-details/:courseId`
+- [x] Công cụ quản trị câu chuyện học viên (tạo/sửa/ẩn testimonial) và giá trị cốt lõi
+- [x] Công cụ quản trị chi tiết khóa học (giá, giáo trình, giảng viên) qua `/api/course-details/:courseId`
 - [x] `export_inquiries_csv`: xuất danh sách khách ra CSV để gọi lại
 - [ ] Tool `draft_social_post`: gom dữ liệu chương trình + câu chuyện để soạn bài fanpage (prompt kèm dữ liệu)
 - [ ] GitHub Actions chạy `npm test` cho thư mục mcp/

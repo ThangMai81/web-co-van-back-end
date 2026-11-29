@@ -27,8 +27,11 @@ MCP server cho phép trợ lý AI (Claude Desktop, Claude Code, Cursor…) tra c
 | `export_inquiries_csv` | Xuất danh sách khách ra CSV (mở bằng Excel/Sheets), có thể lưu thẳng ra file |
 | `update_inquiry_status` | Đổi trạng thái khách: mới → đã liên hệ → đã đóng |
 | `create_program`, `update_program`, `hide_program` | Quản lý chương trình (mở/đóng đăng ký, giá, số chỗ…) |
-| `create_course`, `update_course` | Quản lý khóa học |
+| `create_course`, `update_course`, `hide_course` | Quản lý khóa học |
+| `upsert_course_detail` | Giá, giá gốc, giảng viên, giáo trình (chương/bài), lợi ích — nhận `courseSlug` hoặc `courseId` |
 | `add_video`, `update_video` | Quản lý thư viện video |
+| `create_testimonial`, `update_testimonial` | Thêm / sửa / ẩn / đưa lên trang chủ câu chuyện học viên, gắn chương trình bằng `programSlug` |
+| `upsert_core_value`, `delete_core_value` | Giá trị cốt lõi (xoá hẳn cần `confirm=true`) |
 
 **Prompt mẫu:** `tu_van_khach_hang` (tư vấn khách), `bao_cao_tuan` (báo cáo tuần, cần chế độ quản trị).
 **Resource:** `sunshine://company/overview`.
