@@ -11,9 +11,9 @@
 - [x] `export_inquiries_csv`: xuất danh sách khách ra CSV để gọi lại
 - [x] Tool `draft_social_post`: gom dữ liệu chương trình + câu chuyện để soạn bài fanpage (prompt kèm dữ liệu)
 - [x] GitHub Actions chạy `npm test` cho thư mục mcp/
-- [ ] Kiểm tra đầu vào chặt hơn (ObjectId, số điện thoại VN) và thông báo lỗi tiếng Việt rõ ràng
+- [x] Kiểm tra đầu vào chặt hơn (ObjectId, số điện thoại VN) và thông báo lỗi tiếng Việt rõ ràng
 - [ ] Prompt `cham_soc_khach_moi`: soạn tin nhắn gọi lại cho từng khách mới
-- [ ] Logging tuỳ chọn (`SUNSHINE_DEBUG`) ra stderr
+- [x] Logging tuỳ chọn (`SUNSHINE_DEBUG`) ra stderr
 
 ## Thay đổi back-end (người dùng đã đồng ý, 2026-11-29)
 - [x] Middleware `requireAdmin` (ADMIN_API_KEY / ADMIN_EMAILS) cho các route ghi và `GET /api/inquiries`

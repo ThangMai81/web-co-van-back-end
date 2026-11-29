@@ -86,6 +86,20 @@ export function buildServer({ admin = adminFromEnv() } = {}) {
 
   const enumOf = (obj) => z.enum(Object.keys(obj));
 
+  // MongoDB ObjectId: 24 ký tự hex — báo lỗi sớm thay vì để back-end trả 500/400 khó hiểu.
+  const objectId = z
+    .string()
+    .trim()
+    .regex(/^[a-f0-9]{24}$/i, "ID không hợp lệ: cần 24 ký tự hex, lấy từ trường _id của các tool list_*");
+
+  // Số điện thoại Việt Nam: chấp nhận khoảng trắng, dấu chấm, gạch, +84/84; chuẩn hoá về dạng 0xxxxxxxxx.
+  const vnPhone = z
+    .string()
+    .transform((v) => v.replace(/[\s.\-()]/g, "").replace(/^\+?84/, "0"))
+    .refine((v) => /^(0[35789]\d{8}|02\d{9})$/.test(v), {
+      message: "Số điện thoại không hợp lệ: cần số di động 10 số (03/05/07/08/09…) hoặc số bàn 11 số (02…)",
+    });
+
   // ---------- tài nguyên ----------
   server.registerResource(
     "company-overview",
@@ -650,7 +664,7 @@ export function buildServer({ admin = adminFromEnv() } = {}) {
         description: "[Quản trị] Ghi nhận một khách đăng ký tư vấn (ví dụ khách gọi điện / nhắn fanpage).",
         inputSchema: {
           name: z.string().min(1),
-          phone: z.string().min(8),
+          phone: vnPhone,
           email: z.string().email(),
           age: z.number().int().min(1).max(120),
           concern: enumOf(CONCERNS),
@@ -667,7 +681,7 @@ export function buildServer({ admin = adminFromEnv() } = {}) {
         title: "Cập nhật trạng thái khách",
         description:
           "[Quản trị] Đổi trạng thái một đăng ký tư vấn theo _id (lấy từ list_inquiries): new = mới, contacted = đã liên hệ, closed = đã đóng.",
-        inputSchema: { id: z.string().min(1), status: enumOf(INQUIRY_STATUSES) },
+        inputSchema: { id: objectId, status: enumOf(INQUIRY_STATUSES) },
         annotations: { idempotentHint: true },
       },
       async ({ id, status }) => {
@@ -729,7 +743,7 @@ export function buildServer({ admin = adminFromEnv() } = {}) {
         title: "Cập nhật chương trình",
         description:
           "[Quản trị] Cập nhật một chương trình theo _id (lấy từ list_programs). Chỉ gửi các trường cần đổi. Lưu ý: `registration` được ghi đè toàn bộ, nên gửi đủ các trường đăng ký.",
-        inputSchema: { id: z.string().min(1), ...optional(programFields) },
+        inputSchema: { id: objectId, ...optional(programFields) },
         annotations: { idempotentHint: true },
       },
       async ({ id, ...changes }) =>
@@ -741,7 +755,7 @@ export function buildServer({ admin = adminFromEnv() } = {}) {
       {
         title: "Ẩn chương trình",
         description: "[Quản trị] Ẩn (xoá mềm) một chương trình theo _id — đặt isActive=false, có thể bật lại bằng update_program.",
-        inputSchema: { id: z.string().min(1) },
+        inputSchema: { id: objectId },
         annotations: { destructiveHint: true, idempotentHint: true },
       },
       async ({ id }) => json(await write(`/api/programs/${encodeURIComponent(id)}`, "DELETE")),
@@ -775,7 +789,7 @@ export function buildServer({ admin = adminFromEnv() } = {}) {
       {
         title: "Cập nhật khóa học",
         description: "[Quản trị] Cập nhật thông tin cơ bản của khóa học theo _id.",
-        inputSchema: { id: z.string().min(1), ...optional(courseFields) },
+        inputSchema: { id: objectId, ...optional(courseFields) },
         annotations: { idempotentHint: true },
       },
       async ({ id, ...changes }) =>
@@ -808,7 +822,7 @@ export function buildServer({ admin = adminFromEnv() } = {}) {
         title: "Cập nhật / ẩn video",
         description: "[Quản trị] Sửa video theo _id; đặt isActive=false để ẩn.",
         inputSchema: {
-          id: z.string().min(1),
+          id: objectId,
           title: z.string().optional(),
           place: z.string().optional(),
           durationLabel: z.string().optional(),
@@ -826,7 +840,7 @@ export function buildServer({ admin = adminFromEnv() } = {}) {
       {
         title: "Ẩn khóa học",
         description: "[Quản trị] Ẩn (xoá mềm) khóa học theo _id — đặt isActive=false, bật lại bằng update_course.",
-        inputSchema: { id: z.string().min(1) },
+        inputSchema: { id: objectId },
         annotations: { destructiveHint: true, idempotentHint: true },
       },
       async ({ id }) => json(await write(`/api/courses/${encodeURIComponent(id)}`, "DELETE")),
@@ -856,7 +870,7 @@ export function buildServer({ admin = adminFromEnv() } = {}) {
         description:
           "[Quản trị] Tạo/cập nhật phần chi tiết của khóa học (giá, giảng viên, giáo trình, lợi ích, ảnh, video). Chỉ gửi trường cần đổi; các mảng (curriculum, benefits, descriptionBullets) được thay thế toàn bộ.",
         inputSchema: {
-          courseId: z.string().optional(),
+          courseId: objectId.optional(),
           courseSlug: z.string().optional().describe("Dùng thay courseId"),
           category: z.string().optional(),
           price: z.number().min(0).optional(),
@@ -895,7 +909,7 @@ export function buildServer({ admin = adminFromEnv() } = {}) {
       quote: z.string().optional().describe("Câu trích ngắn"),
       story: z.string().min(1).describe("Nội dung câu chuyện"),
       image: z.string().url().optional(),
-      programId: z.string().optional(),
+      programId: objectId.optional(),
       programSlug: z.string().optional().describe("Gắn với chương trình (dùng thay programId)"),
       isFeatured: z.boolean().optional().describe("Hiện ở trang chủ"),
       isActive: z.boolean().optional(),
@@ -921,7 +935,7 @@ export function buildServer({ admin = adminFromEnv() } = {}) {
         title: "Sửa / ẩn câu chuyện",
         description: "[Quản trị] Sửa câu chuyện theo _id (lấy từ list_testimonials). isActive=false để ẩn, isFeatured để đưa lên trang chủ.",
         inputSchema: {
-          id: z.string().min(1),
+          id: objectId,
           ...Object.fromEntries(Object.entries(testimonialFields).map(([k, v]) => [k, v.optional()])),
         },
         annotations: { idempotentHint: true },
@@ -940,7 +954,7 @@ export function buildServer({ admin = adminFromEnv() } = {}) {
         title: "Thêm / sửa giá trị cốt lõi",
         description: "[Quản trị] Không có id → thêm mới (cần title, colorTag). Có id → sửa các trường gửi lên.",
         inputSchema: {
-          id: z.string().optional(),
+          id: objectId.optional(),
           title: z.string().optional(),
           colorTag: z.string().regex(/^#[0-9a-fA-F]{3,8}$/, "colorTag phải là mã màu hex, vd #ffcc00").optional(),
           order: z.number().optional(),
@@ -958,7 +972,7 @@ export function buildServer({ admin = adminFromEnv() } = {}) {
       {
         title: "Xoá giá trị cốt lõi",
         description: "[Quản trị] XOÁ HẲN một giá trị cốt lõi (không khôi phục được). Phải truyền confirm=true.",
-        inputSchema: { id: z.string().min(1), confirm: z.literal(true).describe("Xác nhận xoá vĩnh viễn") },
+        inputSchema: { id: objectId, confirm: z.literal(true).describe("Xác nhận xoá vĩnh viễn") },
         annotations: { destructiveHint: true },
       },
       async ({ id }) => json(await write(`/api/core-values/${encodeURIComponent(id)}`, "DELETE")),

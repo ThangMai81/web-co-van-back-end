@@ -8,6 +8,14 @@ export function baseUrl() {
   return url.replace(/\/+$/, "");
 }
 
+const DEBUG = /^(1|true|yes)$/i.test(process.env.SUNSHINE_DEBUG || "");
+
+/** Log ra stderr khi SUNSHINE_DEBUG=true. Không bao giờ ghi body/header (có thể chứa dữ liệu khách, khoá). */
+function debug(method, url, status, started, note = "") {
+  if (!DEBUG) return;
+  console.error(`[sunshine-center-mcp] ${method} ${url.pathname}${url.search} → ${status} (${Date.now() - started}ms)${note ? " " + note : ""}`);
+}
+
 export class ApiError extends Error {
   constructor(message, status, body) {
     super(message);
@@ -34,6 +42,7 @@ export async function request(path, opts = {}) {
   // Khoá quản trị (khớp ADMIN_API_KEY ở back-end) cho các route có `requireAdmin`.
   if (process.env.SUNSHINE_ADMIN_KEY) headers.Authorization = `Bearer ${process.env.SUNSHINE_ADMIN_KEY}`;
 
+  const started = Date.now();
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   let res;
@@ -45,6 +54,7 @@ export async function request(path, opts = {}) {
       signal: controller.signal,
     });
   } catch (err) {
+    debug(method, url, "ERR", started, err.name === "AbortError" ? "timeout" : err.code || err.message);
     if (err.name === "AbortError") {
       throw new ApiError(
         `Back-end không phản hồi sau ${Math.round(timeoutMs / 1000)}s (${url.origin}). Server có thể đang khởi động lại, hãy thử lại.`,
@@ -56,6 +66,7 @@ export async function request(path, opts = {}) {
     clearTimeout(timer);
   }
 
+  debug(method, url, res.status, started);
   const text = await res.text();
   let data;
   try {

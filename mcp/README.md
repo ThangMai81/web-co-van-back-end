@@ -54,6 +54,7 @@ Biến môi trường:
 | `SUNSHINE_TIMEOUT_MS` | `60000` | Thời gian chờ (Render Free cần ~1 phút để thức dậy) |
 | `SUNSHINE_SITE_URL` | — | URL website (vd `https://sunshinecenter.vn`) để chèn link chương trình vào bài đăng |
 | `SUNSHINE_CACHE_MS` | `30000` | Giữ kết quả đọc trong bộ nhớ (0 = tắt). Ghi dữ liệu sẽ xoá bộ nhớ đệm |
+| `SUNSHINE_DEBUG` | tắt | `true` để ghi log từng request tới back-end ra stderr (method, đường dẫn, mã trạng thái, thời gian). Không ghi body/khoá/dữ liệu khách |
 | `SUNSHINE_RETRIES` | `2` | Số lần tự thử lại khi back-end lỗi mạng / 502-504 (đang khởi động) |
 
 ### Claude Code
@@ -83,6 +84,10 @@ claude mcp add sunshine-center \
 ```
 
 Chỉ bật `SUNSHINE_ADMIN` trên máy của người quản trị: các công cụ này đọc thông tin cá nhân của khách và sửa nội dung website.
+
+## Kiểm tra đầu vào
+
+Các tham số `id` phải là MongoDB ObjectId (24 ký tự hex, lấy từ `_id` của các tool `list_*`). Số điện thoại khi tạo đăng ký được chuẩn hoá (`+84 935.626.186` → `0935626186`) và phải là số di động 10 số hoặc số bàn 11 số của Việt Nam.
 
 ## Chế độ HTTP (deploy lên server)
 

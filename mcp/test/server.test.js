@@ -8,14 +8,14 @@ import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js"
 // Back-end giả lập các route của web-co-van-back-end.
 const programs = [
   {
-    _id: "p1", slug: "fansipan", title: "Chinh Phục Fansipan", category: "leo-nui", status: "upcoming",
+    _id: "6650a0000000000000000001", slug: "fansipan", title: "Chinh Phục Fansipan", category: "leo-nui", status: "upcoming",
     format: "offline", schedule: "12/2026", registration: { isOpen: true, price: 3500000, seatsTotal: 20, seatsTaken: 5, deadline: "2026-12-10T00:00:00Z" },
   },
-  { _id: "p2", slug: "trai-he", title: "Trại hè", category: "trai-he", status: "past", format: "offline", schedule: "6/2026", registration: {} },
+  { _id: "6650a0000000000000000007", slug: "trai-he", title: "Trại hè", category: "trai-he", status: "past", format: "offline", schedule: "6/2026", registration: {} },
 ];
 const inquiries = [
-  { _id: "i1", name: "An", phone: "0900000000", email: "a@x.vn", age: 30, concern: "su_nghiep_be_tac", status: "new", createdAt: new Date().toISOString() },
-  { _id: "i2", name: "Bình", phone: "0900000001", email: "b@x.vn", age: 40, concernDetail: '=HYPERLINK("x"), "gấp"', concern: "lam_cha_me_tot_hon", status: "contacted", createdAt: new Date().toISOString() },
+  { _id: "6650a0000000000000000002", name: "An", phone: "0900000000", email: "a@x.vn", age: 30, concern: "su_nghiep_be_tac", status: "new", createdAt: new Date().toISOString() },
+  { _id: "6650a0000000000000000006", name: "Bình", phone: "0900000001", email: "b@x.vn", age: 40, concernDetail: '=HYPERLINK("x"), "gấp"', concern: "lam_cha_me_tot_hon", status: "contacted", createdAt: new Date().toISOString() },
 ];
 const received = [];
 let flaky = 0;
@@ -32,17 +32,17 @@ const backend = http.createServer(async (req, res) => {
     return send(200, { data: programs.filter((p) => !s || p.status === s) });
   }
   if (url.pathname === "/api/programs/fansipan") return send(200, { data: programs[0] });
-  if (url.pathname.startsWith("/api/programs/") && req.method === "PATCH") return send(200, { data: { _id: "p1", ...JSON.parse(body) } });
+  if (url.pathname.startsWith("/api/programs/") && req.method === "PATCH") return send(200, { data: { _id: "6650a0000000000000000001", ...JSON.parse(body) } });
   if (url.pathname === "/api/coaches") return send(200, { data: [{ slug: "c1", name: "Coach Một", title: "Coach sự nghiệp", focusAreas: ["Sự nghiệp"], isDemo: true }] });
-  if (url.pathname === "/api/courses" && req.method === "GET") return send(200, { data: [{ _id: "k1id", slug: "k1", title: "Khóa 1", price: 990000 }] });
+  if (url.pathname === "/api/courses" && req.method === "GET") return send(200, { data: [{ _id: "6650a0000000000000000005", slug: "k1", title: "Khóa 1", price: 990000 }] });
   if (url.pathname === "/api/core-values" && req.method === "GET") return send(200, { data: [{ title: "Yêu thương" }] });
   if (url.pathname === "/api/inquiries" && req.method === "GET") return send(200, { success: true, data: inquiries });
   if (url.pathname === "/api/videos" && req.method === "POST") return send(201, { data: JSON.parse(body) });
-  if (url.pathname === "/api/testimonials" && req.method === "GET") return send(200, { data: [{ _id: "t1", name: "Chị Hoa", quote: "Tôi đã chữa lành", story: "Sau chuyến Fansipan...", program: { title: "Chinh Phục Fansipan" } }] });
+  if (url.pathname === "/api/testimonials" && req.method === "GET") return send(200, { data: [{ _id: "6650a0000000000000000003", name: "Chị Hoa", quote: "Tôi đã chữa lành", story: "Sau chuyến Fansipan...", program: { title: "Chinh Phục Fansipan" } }] });
   if (url.pathname === "/api/videos" && req.method === "GET") {
     flaky++;
     if (flaky === 1) return send(503, { message: "waking up" });
-    return send(200, { data: [{ _id: "v1", title: "Video", youtubeId: "dQw4w9WgXcQ" }] });
+    return send(200, { data: [{ _id: "6650a0000000000000000008", title: "Video", youtubeId: "dQw4w9WgXcQ" }] });
   }
   if (/^\/api\/inquiries\/\w+\/status$/.test(url.pathname) && req.method === "PATCH") {
     if (req.headers.authorization !== "Bearer k3y") return send(401, { message: "Cần quyền quản trị" });
@@ -132,7 +132,7 @@ test("admin: add_video extracts YouTube id; update_program sends PATCH", async (
   const c = await connect(true);
   const v = parse(await c.callTool({ name: "add_video", arguments: { title: "T", youtube: "https://youtu.be/dQw4w9WgXcQ?t=3" } }));
   assert.equal(v.youtubeId, "dQw4w9WgXcQ");
-  await c.callTool({ name: "update_program", arguments: { id: "p1", featured: true } });
+  await c.callTool({ name: "update_program", arguments: { id: "6650a0000000000000000001", featured: true } });
   const last = received.at(-1);
   assert.equal(last.method, "PATCH");
   assert.deepEqual(last.body, { featured: true });
@@ -161,9 +161,9 @@ test("search_sunshine matches without diacritics across types", async () => {
 
 test("admin: update_inquiry_status sends admin key", async () => {
   const c = await connect(true);
-  const out = parse(await c.callTool({ name: "update_inquiry_status", arguments: { id: "i1", status: "contacted" } }));
+  const out = parse(await c.callTool({ name: "update_inquiry_status", arguments: { id: "6650a0000000000000000002", status: "contacted" } }));
   assert.equal(out.status, "Đã liên hệ");
-  const bad = await c.callTool({ name: "update_inquiry_status", arguments: { id: "i1", status: "done" } });
+  const bad = await c.callTool({ name: "update_inquiry_status", arguments: { id: "6650a0000000000000000002", status: "done" } });
   assert.equal(bad.isError, true);
 });
 
@@ -205,32 +205,32 @@ test("admin: export_inquiries_csv escapes cells and writes file safely", async (
 test("admin: course detail, testimonial and core value tools", async () => {
   const c = await connect(true);
   let r = parse(await c.callTool({ name: "upsert_course_detail", arguments: { courseSlug: "k1", price: 990000, curriculum: [{ title: "Chương 1", lessons: [{ title: "Bài 1" }] }] } }));
-  assert.equal(r.path, "/api/course-details/k1id");
+  assert.equal(r.path, "/api/course-details/6650a0000000000000000005");
   assert.equal(r.method, "PUT");
   assert.equal(r.body.curriculum[0].lessons[0].title, "Bài 1");
-  const badPrice = await c.callTool({ name: "upsert_course_detail", arguments: { courseId: "x", price: 500, originalPrice: 100 } });
+  const badPrice = await c.callTool({ name: "upsert_course_detail", arguments: { courseId: "6650a0000000000000000005", price: 500, originalPrice: 100 } });
   assert.equal(badPrice.isError, true);
   const noCourse = await c.callTool({ name: "upsert_course_detail", arguments: { courseSlug: "nope" } });
   assert.match(noCourse.content[0].text, /Không tìm thấy khóa học/);
 
   r = parse(await c.callTool({ name: "create_testimonial", arguments: { name: "Lan", story: "Câu chuyện", programSlug: "fansipan" } }));
   assert.equal(r.path, "/api/testimonials");
-  assert.equal(r.body.program, "p1");
-  r = parse(await c.callTool({ name: "update_testimonial", arguments: { id: "t1", isFeatured: true } }));
+  assert.equal(r.body.program, "6650a0000000000000000001");
+  r = parse(await c.callTool({ name: "update_testimonial", arguments: { id: "6650a0000000000000000003", isFeatured: true } }));
   assert.deepEqual(r.body, { isFeatured: true });
 
   r = parse(await c.callTool({ name: "upsert_core_value", arguments: { title: "Tỉnh thức", colorTag: "#ffcc00" } }));
   assert.equal(r.method, "POST");
-  r = parse(await c.callTool({ name: "upsert_core_value", arguments: { id: "cv1", order: 2 } }));
+  r = parse(await c.callTool({ name: "upsert_core_value", arguments: { id: "6650a0000000000000000004", order: 2 } }));
   assert.equal(r.method, "PATCH");
   const missing = await c.callTool({ name: "upsert_core_value", arguments: { title: "X" } });
   assert.equal(missing.isError, true);
-  const noConfirm = await c.callTool({ name: "delete_core_value", arguments: { id: "cv1" } });
+  const noConfirm = await c.callTool({ name: "delete_core_value", arguments: { id: "6650a0000000000000000004" } });
   assert.equal(noConfirm.isError, true);
-  r = parse(await c.callTool({ name: "delete_core_value", arguments: { id: "cv1", confirm: true } }));
+  r = parse(await c.callTool({ name: "delete_core_value", arguments: { id: "6650a0000000000000000004", confirm: true } }));
   assert.equal(r.data.method, "DELETE");
-  r = parse(await c.callTool({ name: "hide_course", arguments: { id: "k1id" } }));
-  assert.equal(r.data.path, "/api/courses/k1id");
+  r = parse(await c.callTool({ name: "hide_course", arguments: { id: "6650a0000000000000000005" } }));
+  assert.equal(r.data.path, "/api/courses/6650a0000000000000000005");
 });
 
 test("draft_social_post builds brief from real data", async () => {
@@ -252,4 +252,35 @@ test("draft_social_post builds brief from real data", async () => {
   assert.ok(prompts.includes("soan_bai_fanpage"));
   const msg = await c.getPrompt({ name: "soan_bai_fanpage", arguments: { chuong_trinh: "fansipan", nen_tang: "zalo" } });
   assert.match(msg.messages[0].content.text, /programSlug="fansipan", platform="zalo"/);
+});
+
+test("validation: bad ObjectId and phone rejected; phone normalised", async () => {
+  const c = await connect(true);
+  const badId = await c.callTool({ name: "update_program", arguments: { id: "abc", featured: true } });
+  assert.equal(badId.isError, true);
+  assert.match(badId.content[0].text, /24 ký tự hex/);
+  const base = { name: "Mai", email: "m@x.vn", age: 25, concern: "khac" };
+  const badPhone = await c.callTool({ name: "create_inquiry", arguments: { ...base, phone: "0123" } });
+  assert.equal(badPhone.isError, true);
+  assert.match(badPhone.content[0].text, /Số điện thoại không hợp lệ/);
+  const ok = parse(await c.callTool({ name: "create_inquiry", arguments: { ...base, phone: "+84 935.626.186" } }));
+  assert.equal(ok.body.phone, "0935626186");
+});
+
+test("SUNSHINE_DEBUG logs requests without bodies or keys", async () => {
+  const { spawn } = await import("node:child_process");
+  const child = spawn(process.execPath, [fileURLToPath(new URL("../src/index.js", import.meta.url))], {
+    env: { ...process.env, SUNSHINE_API_URL: apiUrl, SUNSHINE_DEBUG: "true", SUNSHINE_ADMIN: "true", SUNSHINE_ADMIN_KEY: "k3y" },
+    stdio: ["pipe", "pipe", "pipe"],
+  });
+  let err = "";
+  child.stderr.on("data", (d) => (err += d));
+  const send = (m) => child.stdin.write(JSON.stringify(m) + "\n");
+  send({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "t", version: "0" } } });
+  send({ jsonrpc: "2.0", method: "notifications/initialized" });
+  send({ jsonrpc: "2.0", id: 2, method: "tools/call", params: { name: "create_inquiry", arguments: { name: "Mai", email: "m@x.vn", age: 25, concern: "khac", phone: "0935626186" } } });
+  for (let i = 0; i < 50 && !/POST \/api\/inquiries/.test(err); i++) await new Promise((r) => setTimeout(r, 50));
+  child.kill();
+  assert.match(err, /POST \/api\/inquiries → 200 \(\d+ms\)/);
+  assert.doesNotMatch(err, /0935626186|k3y|m@x\.vn/);
 });
