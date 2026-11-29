@@ -44,6 +44,10 @@ const backend = http.createServer(async (req, res) => {
     if (flaky === 1) return send(503, { message: "waking up" });
     return send(200, { data: [{ _id: "v1", title: "Video", youtubeId: "dQw4w9WgXcQ" }] });
   }
+  if (/^\/api\/inquiries\/\w+\/status$/.test(url.pathname) && req.method === "PATCH") {
+    if (req.headers.authorization !== "Bearer k3y") return send(401, { message: "Cần quyền quản trị" });
+    return send(200, { data: { _id: url.pathname.split("/")[3], name: "An", status: JSON.parse(body).status } });
+  }
   if (url.pathname === "/api/programs/missing") return send(404, { message: "Không tìm thấy chương trình" });
   send(404, { message: "not found" });
 });
@@ -55,7 +59,7 @@ async function connect(admin) {
   const transport = new StdioClientTransport({
     command: process.execPath,
     args: [fileURLToPath(new URL("../src/index.js", import.meta.url))],
-    env: { ...process.env, SUNSHINE_API_URL: apiUrl, SUNSHINE_ADMIN: admin ? "true" : "", SUNSHINE_RETRY_DELAY_MS: "10" },
+    env: { ...process.env, SUNSHINE_API_URL: apiUrl, SUNSHINE_ADMIN: admin ? "true" : "", SUNSHINE_RETRY_DELAY_MS: "10", SUNSHINE_ADMIN_KEY: admin ? "k3y" : "" },
     stderr: "ignore",
   });
   const client = new Client({ name: "test", version: "0" });
@@ -151,4 +155,12 @@ test("search_sunshine matches without diacritics across types", async () => {
   assert.equal(out2.testimonials.length, 1);
   const none = parse(await c.callTool({ name: "search_sunshine", arguments: { query: "khongtontai" } }));
   assert.equal(none.total, 0);
+});
+
+test("admin: update_inquiry_status sends admin key", async () => {
+  const c = await connect(true);
+  const out = parse(await c.callTool({ name: "update_inquiry_status", arguments: { id: "i1", status: "contacted" } }));
+  assert.equal(out.status, "Đã liên hệ");
+  const bad = await c.callTool({ name: "update_inquiry_status", arguments: { id: "i1", status: "done" } });
+  assert.equal(bad.isError, true);
 });

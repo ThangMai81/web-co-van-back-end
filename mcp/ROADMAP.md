@@ -15,6 +15,6 @@
 - [ ] Prompt `cham_soc_khach_moi`: soạn tin nhắn gọi lại cho từng khách mới
 - [ ] Logging tuỳ chọn (`SUNSHINE_DEBUG`) ra stderr
 
-## Cần người dùng đồng ý (chưa làm)
-- Thêm đăng nhập/phân quyền admin cho các route ghi và `GET /api/inquiries` ở back-end
-- Thêm route back-end cập nhật trạng thái đăng ký tư vấn → tool `update_inquiry_status`
+## Thay đổi back-end (người dùng đã đồng ý, 2026-11-29)
+- [x] Middleware `requireAdmin` (ADMIN_API_KEY / ADMIN_EMAILS) cho các route ghi và `GET /api/inquiries`
+- [x] Route `PATCH /api/inquiries/:id/status` → tool `update_inquiry_status`

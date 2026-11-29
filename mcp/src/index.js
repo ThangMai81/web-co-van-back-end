@@ -454,6 +454,21 @@ if (ADMIN) {
     async (args) => json(unwrap(await write("/api/inquiries", "POST", args))),
   );
 
+  tool(
+    "update_inquiry_status",
+    {
+      title: "Cập nhật trạng thái khách",
+      description:
+        "[Quản trị] Đổi trạng thái một đăng ký tư vấn theo _id (lấy từ list_inquiries): new = mới, contacted = đã liên hệ, closed = đã đóng.",
+      inputSchema: { id: z.string().min(1), status: enumOf(INQUIRY_STATUSES) },
+      annotations: { idempotentHint: true },
+    },
+    async ({ id, status }) => {
+      const updated = unwrap(await write(`/api/inquiries/${encodeURIComponent(id)}/status`, "PATCH", { status }));
+      return json({ _id: updated?._id ?? id, name: updated?.name, status: INQUIRY_STATUSES[updated?.status] || status });
+    },
+  );
+
   const programFields = {
     title: z.string(),
     category: enumOf(PROGRAM_CATEGORIES),

@@ -23,6 +23,7 @@ MCP server cho phép trợ lý AI (Claude Desktop, Claude Code, Cursor…) tra c
 |---|---|
 | `list_inquiries`, `inquiry_stats` | Xem và thống kê khách đăng ký tư vấn |
 | `create_inquiry` | Ghi nhận khách gọi điện / nhắn fanpage |
+| `update_inquiry_status` | Đổi trạng thái khách: mới → đã liên hệ → đã đóng |
 | `create_program`, `update_program`, `hide_program` | Quản lý chương trình (mở/đóng đăng ký, giá, số chỗ…) |
 | `create_course`, `update_course` | Quản lý khóa học |
 | `add_video`, `update_video` | Quản lý thư viện video |
@@ -42,6 +43,7 @@ Biến môi trường:
 |---|---|---|
 | `SUNSHINE_API_URL` | `http://localhost:3001` | URL back-end (vd URL dịch vụ Render) |
 | `SUNSHINE_ADMIN` | tắt | `true` để bật công cụ quản trị |
+| `SUNSHINE_ADMIN_KEY` | — | Khoá quản trị, phải trùng `ADMIN_API_KEY` của back-end (bắt buộc cho công cụ quản trị) |
 | `SUNSHINE_AUTH_TOKEN` | — | JWT cookie `token`, dành cho các route có `protect` |
 | `SUNSHINE_TIMEOUT_MS` | `60000` | Thời gian chờ (Render Free cần ~1 phút để thức dậy) |
 | `SUNSHINE_CACHE_MS` | `30000` | Giữ kết quả đọc trong bộ nhớ (0 = tắt). Ghi dữ liệu sẽ xoá bộ nhớ đệm |
@@ -83,8 +85,13 @@ npm test
 
 Test dựng một back-end giả và gọi MCP server qua client MCP thật (stdio).
 
-## Lưu ý bảo mật về back-end
+## Bảo mật back-end
 
-Khi làm MCP này, phát hiện các route ghi/xoá và `GET /api/inquiries` của back-end **không yêu cầu đăng nhập**: ai biết URL cũng đọc được danh sách khách (tên, SĐT, email) và sửa được chương trình, khóa học, video. Nên thêm middleware `protect` + kiểm tra quyền admin cho các route này. Khi đó, đặt `SUNSHINE_AUTH_TOKEN` để MCP tiếp tục hoạt động.
+Các route quản trị của back-end (tạo/sửa/xoá program, course, course-detail, testimonial, video, core-value; `GET /api/inquiries`; `PATCH /api/inquiries/:id/status`) được bảo vệ bằng middleware `requireAdmin`. Cần đặt trên Render ít nhất một trong hai biến:
 
-Back-end hiện chưa có route cập nhật trạng thái đăng ký tư vấn (`new → contacted → closed`); khi có, có thể thêm tool `update_inquiry_status`.
+| Biến (back-end) | Ý nghĩa |
+|---|---|
+| `ADMIN_API_KEY` | Chuỗi bí mật dài, ngẫu nhiên (vd `openssl rand -hex 32`). MCP gửi qua `SUNSHINE_ADMIN_KEY` |
+| `ADMIN_EMAILS` | Danh sách email admin, phân tách bằng dấu phẩy — đăng nhập trên web bằng email này là có quyền quản trị |
+
+Chưa đặt biến nào thì mọi route quản trị trả 503 (chặn mặc định). Form đăng ký tư vấn và các trang công khai không bị ảnh hưởng.

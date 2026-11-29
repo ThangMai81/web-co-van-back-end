@@ -5,12 +5,13 @@ const {
   updateCoreValue,
   deleteCoreValue,
 } = require("../controllers/coreValue.controller");
+const { requireAdmin } = require("../middleware/admin.middleware");
 
 const router = Router();
 
-router.post("/", createCoreValue);
+router.post("/", requireAdmin, createCoreValue);
 router.get("/", getCoreValues);
-router.patch("/:id", updateCoreValue);
-router.delete("/:id", deleteCoreValue);
+router.patch("/:id", requireAdmin, updateCoreValue);
+router.delete("/:id", requireAdmin, deleteCoreValue);
 
 module.exports = router;

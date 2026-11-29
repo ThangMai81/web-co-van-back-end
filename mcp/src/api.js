@@ -31,6 +31,8 @@ export async function request(path, opts = {}) {
   if (body !== undefined) headers["Content-Type"] = "application/json";
   // Cookie đăng nhập (JWT "token") cho các route có `protect`, nếu được cấu hình.
   if (process.env.SUNSHINE_AUTH_TOKEN) headers.Cookie = `token=${process.env.SUNSHINE_AUTH_TOKEN}`;
+  // Khoá quản trị (khớp ADMIN_API_KEY ở back-end) cho các route có `requireAdmin`.
+  if (process.env.SUNSHINE_ADMIN_KEY) headers.Authorization = `Bearer ${process.env.SUNSHINE_ADMIN_KEY}`;
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
