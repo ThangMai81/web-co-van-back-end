@@ -79,6 +79,30 @@ claude mcp add sunshine-center \
 
 Chỉ bật `SUNSHINE_ADMIN` trên máy của người quản trị: các công cụ này đọc thông tin cá nhân của khách và sửa nội dung website.
 
+## Chế độ HTTP (deploy lên server)
+
+Dùng khi muốn MCP chạy trên server để chatbot web/fanpage hoặc client MCP từ xa kết nối (Streamable HTTP, stateless).
+
+```bash
+SUNSHINE_API_URL=https://<back-end>.onrender.com \
+SUNSHINE_HTTP_TOKEN=<chuoi-bi-mat> \
+node src/index.js --http
+# → POST http://127.0.0.1:3333/mcp  (kèm header Authorization: Bearer <chuoi-bi-mat>)
+# → GET  http://127.0.0.1:3333/health
+```
+
+| Biến | Mặc định | Ý nghĩa |
+|---|---|---|
+| `SUNSHINE_HTTP_PORT` / `PORT` | `3333` | Cổng (Render tự đặt `PORT`) |
+| `SUNSHINE_HTTP_HOST` | `127.0.0.1` (`0.0.0.0` khi có `PORT`) | Địa chỉ lắng nghe |
+| `SUNSHINE_HTTP_TOKEN` | — | Bearer token bắt buộc cho `/mcp`. **Bắt buộc khi bật `SUNSHINE_ADMIN`** — thiếu thì server không khởi động |
+| `SUNSHINE_HTTP_ORIGINS` | — | Origin trình duyệt được phép gọi (phân tách dấu phẩy), vd `https://sunshinecenter.vn`. Origin lạ bị chặn 403 |
+
+Deploy trên Render: tạo Web Service mới, Root Directory `mcp`, Build `npm install`, Start `node src/index.js --http`, thêm các biến trên.
+Khuyến nghị: bản công khai cho chatbot **không** bật `SUNSHINE_ADMIN`; bản quản trị chỉ chạy trên máy bạn (stdio) hoặc đặt token mạnh.
+
+Kết nối từ Claude Code: `claude mcp add --transport http sunshine-center https://<mcp>.onrender.com/mcp --header "Authorization: Bearer <token>"`
+
 ## Test
 
 ```bash
