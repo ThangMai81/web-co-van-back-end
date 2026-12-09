@@ -5,10 +5,12 @@ const {
 const { createUploader } = require("../middleware/upload.middleware");
 
 const uploadThumbnail = createUploader("courses");
+const { requireAdmin } = require("../middleware/admin.middleware");
 const router = Router();
 
 router.put(
   "/:courseId",
+  requireAdmin,
   uploadThumbnail.single("thumbnail"),
   upsertCourseDetail,
 );

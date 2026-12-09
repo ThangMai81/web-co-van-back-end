@@ -6,11 +6,12 @@ const {
   deleteVideo,
 } = require("../controllers/video.controller");
 
+const { requireAdmin } = require("../middleware/admin.middleware");
 const router = Router();
 
 router.get("/", getVideos);
-router.post("/", createVideo);
-router.put("/:id", updateVideo);
-router.delete("/:id", deleteVideo);
+router.post("/", requireAdmin, createVideo);
+router.put("/:id", requireAdmin, updateVideo);
+router.delete("/:id", requireAdmin, deleteVideo);
 
 module.exports = router;
