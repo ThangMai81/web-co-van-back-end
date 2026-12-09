@@ -7,6 +7,22 @@ async function createInquiry(req, res) {
     return res.status(400).json({ message: "Vui lòng điền đầy đủ thông tin" });
   }
 
+  // Chặn dữ liệu sai kiểu hoặc quá dài (spam, chèn object vào truy vấn).
+  const tooLong = (v, max) => v != null && v !== "" && (typeof v !== "string" || v.length > max);
+  if (
+    tooLong(name, 120) ||
+    tooLong(phone, 30) ||
+    tooLong(email, 254) ||
+    tooLong(concern, 120) ||
+    tooLong(concernDetail, 2000) ||
+    tooLong(coachName, 120) ||
+    (typeof age !== "number" && typeof age !== "string") ||
+    String(age).length > 4 ||
+    (userId != null && userId !== "" && !/^[a-f0-9]{24}$/i.test(String(userId)))
+  ) {
+    return res.status(400).json({ message: "Thông tin gửi lên không hợp lệ" });
+  }
+
   try {
     const inquiry = await Inquiry.create({
       name,

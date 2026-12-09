@@ -3,6 +3,11 @@ const { OAuth2Client } = require("google-auth-library");
 const jwt = require("jsonwebtoken");
 const User = require("../models/User.model");
 const crypto = require("crypto");
+
+// Giá trị hợp lệ: chuỗi không rỗng và không quá dài.
+function isText(value, max) {
+  return typeof value === "string" && value.trim().length > 0 && value.length <= max;
+}
 const {
   sendResetPasswordEmail,
   EmailProviderError,
@@ -105,8 +110,11 @@ async function getMe(req, res) {
 async function register(req, res) {
   const { name, email, password } = req.body;
 
-  if (!name || !email || !password) {
+  if (!isText(name, 100) || !isText(email, 254) || !isText(password, 200)) {
     return res.status(400).json({ message: "Thiếu thông tin đăng ký" });
+  }
+  if (password.length < 6) {
+    return res.status(400).json({ message: "Mật khẩu phải có ít nhất 6 ký tự" });
   }
 
   try {
@@ -137,7 +145,8 @@ async function register(req, res) {
 async function login(req, res) {
   const { email, password } = req.body;
 
-  if (!email || !password) {
+  // Chỉ nhận chuỗi: chặn truyền object kiểu {"$ne": null} vào truy vấn MongoDB.
+  if (!isText(email, 254) || !isText(password, 200)) {
     return res.status(400).json({ message: "Thiếu email hoặc mật khẩu" });
   }
 
@@ -194,7 +203,7 @@ const RESET_COOLDOWN_MS = 60 * 1000; // 1 phút — đủ ngắn để không l�
 async function forgotPassword(req, res) {
   const { email } = req.body;
 
-  if (!email) {
+  if (!isText(email, 254)) {
     return res.status(400).json({ message: "Vui lòng nhập email" });
   }
 
@@ -283,7 +292,7 @@ async function resetPassword(req, res) {
   const { token } = req.params;
   const { password } = req.body;
 
-  if (!password || password.length < 6) {
+  if (!isText(password, 200) || password.length < 6) {
     return res
       .status(400)
       .json({ message: "Mật khẩu phải có ít nhất 6 ký tự" });
