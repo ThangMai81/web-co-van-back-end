@@ -13,11 +13,15 @@ const courseDetailRoutes = require("./routes/courseDetail.routes");
 const videoRoutes = require("./routes/video.routes");
 const coachRoutes = require("./routes/coach.routes");
 const cookieParser = require("cookie-parser");
+const { securityHeaders } = require("./middleware/securityHeaders.middleware");
 const path = require("path");
 
 const app = express();
 
 app.set("trust proxy", 1);
+// Ẩn "X-Powered-By: Express" và thêm header bảo mật cơ bản cho mọi phản hồi
+app.disable("x-powered-by");
+app.use(securityHeaders);
 
 // app.use(helmet());
 app.use(
