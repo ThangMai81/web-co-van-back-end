@@ -2,15 +2,19 @@ const Course = require("../models/Course.model");
 const CourseDetail = require("../models/CourseDetail.model");
 const Review = require("../models/Review.model");
 const { errorDetail } = require("../utils/errorDetail");
+const { accentInsensitivePattern } = require("../utils/searchPattern");
 
 // GET /api/courses — danh sách cơ bản, dùng cho trang /courses
 // GET /api/courses?category=coach&sort=rating-desc&search=khai
 async function getCourses(req, res) {
   try {
-    const { category, sort, search } = req.query;
+    // Chỉ nhận chuỗi (?a=1&a=2 cho ra mảng → không đưa thẳng vào truy vấn).
+    const { sort } = req.query;
+    const category = typeof req.query.category === "string" ? req.query.category : undefined;
+    const searchPattern = accentInsensitivePattern(req.query.search);
 
     const courseFilter = { isActive: true };
-    if (search) courseFilter.title = { $regex: search, $options: "i" };
+    if (searchPattern) courseFilter.title = { $regex: searchPattern, $options: "i" };
 
     const courses = await Course.find(courseFilter).sort({ createdAt: -1 }).lean();
     const courseIds = courses.map((c) => c._id);
