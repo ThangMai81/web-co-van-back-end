@@ -25,11 +25,23 @@ async function createInquiry(req, res) {
     return res.status(400).json({ message: "Thông tin gửi lên không hợp lệ" });
   }
 
+  // Định dạng — khớp kiểm tra trên form (front-end), để gọi API trực tiếp cũng không lọt dữ liệu rác.
+  if (!/^[0-9+()\s.\-]{8,30}$/.test(phone)) {
+    return res.status(400).json({ message: "Số điện thoại không hợp lệ" });
+  }
+  const ageNumber = Number(age);
+  if (!Number.isInteger(ageNumber) || ageNumber < 1 || ageNumber > 120) {
+    return res.status(400).json({ message: "Tuổi không hợp lệ" });
+  }
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    return res.status(400).json({ message: "Email không hợp lệ" });
+  }
+
   try {
     const inquiry = await Inquiry.create({
       name,
       phone,
-      age,
+      age: ageNumber,
       concern,
       concernDetail: concernDetail || "",
       coachName: coachName || "",
