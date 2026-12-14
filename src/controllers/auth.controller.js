@@ -9,6 +9,17 @@ const { errorDetail } = require("../utils/errorDetail");
 function isText(value, max) {
   return typeof value === "string" && value.trim().length > 0 && value.length <= max;
 }
+
+// Email không phân biệt hoa/thường: bàn phím điện thoại hay tự viết hoa chữ đầu ("An@gmail.com"),
+// trước đây đăng ký một kiểu rồi đăng nhập kiểu khác là báo sai mật khẩu. Tài khoản mới lưu chữ thường;
+// tìm kiếm khớp không phân biệt hoa/thường để tài khoản cũ (đã lưu chữ hoa) vẫn đăng nhập được.
+function normalizeEmail(value) {
+  return value.trim().toLowerCase();
+}
+function findUserByEmail(email) {
+  const escaped = normalizeEmail(email).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return User.findOne({ email: { $regex: `^${escaped}$`, $options: "i" } });
+}
 const {
   sendResetPasswordEmail,
   EmailProviderError,
@@ -43,10 +54,10 @@ async function googleLogin(req, res) {
       return res.status(401).json({ message: "Token không hợp lệ" });
     }
 
-    let user = await User.findOne({ email: payload.email });
+    let user = await findUserByEmail(payload.email);
     if (!user) {
       user = await User.create({
-        email: payload.email,
+        email: normalizeEmail(payload.email),
         name: payload.name || "Người dùng Google",
         avatarUrl: payload.picture,
         googleId: payload.sub,
@@ -130,13 +141,13 @@ async function register(req, res) {
   }
 
   try {
-    const existing = await User.findOne({ email });
+    const existing = await findUserByEmail(email);
     if (existing) {
       return res.status(409).json({ message: "Email này đã được đăng ký" });
     }
 
     const hashedPassword = await bcrypt.hash(password, 10);
-    const user = await User.create({ name, email, password: hashedPassword });
+    const user = await User.create({ name, email: normalizeEmail(email), password: hashedPassword });
 
     const accessToken = jwt.sign(
       { userId: user._id, email: user.email },
@@ -163,7 +174,7 @@ async function login(req, res) {
   }
 
   try {
-    const user = await User.findOne({ email });
+    const user = await findUserByEmail(email);
     if (!user || !user.password) {
       return res
         .status(401)
@@ -220,7 +231,7 @@ async function forgotPassword(req, res) {
   }
 
   try {
-    const user = await User.findOne({ email });
+    const user = await findUserByEmail(email);
 
     const genericSentResponse = {
       message: "Nếu email tồn tại, chúng tôi đã gửi hướng dẫn đặt lại mật khẩu",
