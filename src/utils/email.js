@@ -92,9 +92,13 @@ function buildInquiryEmail(inquiry) {
   ].filter(([, value]) => value !== undefined && value !== null && String(value).trim() !== "");
 
   const subjectName = String(inquiry.name || "").replace(/[\r\n]+/g, " ").slice(0, 60);
+  // Form gửi kèm "Hỏi về: <chương trình/khóa học>" ở dòng đầu phần chi tiết khi khách đến từ trang đó.
+  const askAbout = /^Hỏi về: (.+)$/m.exec(String(inquiry.concernDetail || ""))?.[1]?.replace(/[\r\n]+/g, " ").slice(0, 80);
   const subject = inquiry.coachName
     ? `Yêu cầu đặt lịch coaching mới — ${subjectName}`
-    : `Khách liên hệ mới — ${subjectName}`;
+    : askAbout
+      ? `Khách hỏi về ${askAbout} — ${subjectName}`
+      : `Khách liên hệ mới — ${subjectName}`;
   const text = rows.map(([label, value]) => `${label}: ${value}`).join("\n");
   const html = `
       <div style="font-family: Arial, sans-serif; max-width: 560px; margin: 0 auto; color: #142850;">
