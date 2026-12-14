@@ -1,5 +1,6 @@
 const Inquiry = require("../models/Inquiry.model");
 const { sendInquiryNotification } = require("../utils/email");
+const { errorDetail } = require("../utils/errorDetail");
 
 async function createInquiry(req, res) {
   const { name, phone, age, concern, concernDetail, email, userId, coachName } = req.body;
@@ -43,7 +44,7 @@ async function createInquiry(req, res) {
   } catch (err) {
     res
       .status(400)
-      .json({ message: "Không thể gửi lời quan tâm", error: err.message });
+      .json({ message: "Không thể gửi lời quan tâm", ...errorDetail(err) });
   }
 }
 async function getInquiries(_req, res) {

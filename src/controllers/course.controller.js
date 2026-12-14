@@ -1,6 +1,7 @@
 const Course = require("../models/Course.model");
 const CourseDetail = require("../models/CourseDetail.model");
 const Review = require("../models/Review.model");
+const { errorDetail } = require("../utils/errorDetail");
 
 // GET /api/courses — danh sách cơ bản, dùng cho trang /courses
 // GET /api/courses?category=coach&sort=rating-desc&search=khai
@@ -49,7 +50,7 @@ async function getCourses(req, res) {
 
     res.json({ data: merged });
   } catch (err) {
-    res.status(500).json({ message: "Lỗi server", error: err.message });
+    res.status(500).json({ message: "Lỗi server", ...errorDetail(err) });
   }
 }
 
@@ -107,7 +108,7 @@ async function getCourseBySlug(req, res) {
       data: { course, detail, reviews, ratingBreakdown, relatedCourses },
     });
   } catch (err) {
-    res.status(500).json({ message: "Lỗi server", error: err.message });
+    res.status(500).json({ message: "Lỗi server", ...errorDetail(err) });
   }
 }
 
@@ -121,7 +122,7 @@ async function createCourse(req, res) {
     }
     res
       .status(400)
-      .json({ message: "Không thể tạo khóa học", error: err.message });
+      .json({ message: "Không thể tạo khóa học", ...errorDetail(err) });
   }
 }
 
@@ -135,7 +136,7 @@ async function updateCourse(req, res) {
       return res.status(404).json({ message: "Không tìm thấy khóa học" });
     res.json({ data: course });
   } catch (err) {
-    res.status(400).json({ message: "Không thể cập nhật", error: err.message });
+    res.status(400).json({ message: "Không thể cập nhật", ...errorDetail(err) });
   }
 }
 
@@ -150,7 +151,7 @@ async function deleteCourse(req, res) {
       return res.status(404).json({ message: "Không tìm thấy khóa học" });
     res.json({ message: "Đã ẩn khóa học" });
   } catch (err) {
-    res.status(400).json({ message: "Không thể xóa", error: err.message });
+    res.status(400).json({ message: "Không thể xóa", ...errorDetail(err) });
   }
 }
 

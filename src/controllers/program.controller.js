@@ -1,4 +1,5 @@
 const Program = require("../models/Program.model");
+const { errorDetail } = require("../utils/errorDetail");
 
 // Các field có thể được gửi dưới dạng JSON string khi upload qua multipart/form-data
 const JSON_FIELDS = ["highlights", "stats", "gallery", "registration"];
@@ -50,7 +51,7 @@ async function getPrograms(req, res) {
     const programs = await Program.find(filter).sort(sortOption).lean();
     res.json({ data: programs });
   } catch (err) {
-    res.status(500).json({ message: "Lỗi server", error: err.message });
+    res.status(500).json({ message: "Lỗi server", ...errorDetail(err) });
   }
 }
 
@@ -66,7 +67,7 @@ async function getProgramBySlug(req, res) {
     }
     res.json({ data: program });
   } catch (err) {
-    res.status(500).json({ message: "Lỗi server", error: err.message });
+    res.status(500).json({ message: "Lỗi server", ...errorDetail(err) });
   }
 }
 
@@ -79,7 +80,7 @@ async function getProgramById(req, res) {
     }
     res.json({ data: program });
   } catch (err) {
-    res.status(500).json({ message: "Lỗi server", error: err.message });
+    res.status(500).json({ message: "Lỗi server", ...errorDetail(err) });
   }
 }
 
@@ -94,7 +95,7 @@ async function createProgram(req, res) {
     }
     res
       .status(400)
-      .json({ message: "Không thể tạo chương trình", error: err.message });
+      .json({ message: "Không thể tạo chương trình", ...errorDetail(err) });
   }
 }
 
@@ -110,7 +111,7 @@ async function updateProgram(req, res) {
     }
     res.json({ data: program });
   } catch (err) {
-    res.status(400).json({ message: "Không thể cập nhật", error: err.message });
+    res.status(400).json({ message: "Không thể cập nhật", ...errorDetail(err) });
   }
 }
 
@@ -127,7 +128,7 @@ async function deleteProgram(req, res) {
     }
     res.json({ message: "Đã ẩn chương trình" });
   } catch (err) {
-    res.status(400).json({ message: "Không thể xóa", error: err.message });
+    res.status(400).json({ message: "Không thể xóa", ...errorDetail(err) });
   }
 }
 

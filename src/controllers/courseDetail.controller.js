@@ -1,4 +1,5 @@
 const CourseDetail = require("../models/CourseDetail.model");
+const { errorDetail } = require("../utils/errorDetail");
 
 // PUT /api/course-details/:courseId — tạo mới nếu chưa có, cập nhật nếu đã có (upsert)
 async function upsertCourseDetail(req, res) {
@@ -25,7 +26,7 @@ async function upsertCourseDetail(req, res) {
   } catch (err) {
     res
       .status(400)
-      .json({ message: "Không thể lưu chi tiết khóa học", error: err.message });
+      .json({ message: "Không thể lưu chi tiết khóa học", ...errorDetail(err) });
   }
 }
 

@@ -3,6 +3,7 @@ const { OAuth2Client } = require("google-auth-library");
 const jwt = require("jsonwebtoken");
 const User = require("../models/User.model");
 const crypto = require("crypto");
+const { errorDetail } = require("../utils/errorDetail");
 
 // Giá trị hợp lệ: chuỗi không rỗng và không quá dài.
 function isText(value, max) {
@@ -71,7 +72,7 @@ async function googleLogin(req, res) {
   } catch (err) {
     res
       .status(401)
-      .json({ message: "Xác thực Google thất bại", error: err.message });
+      .json({ message: "Xác thực Google thất bại", ...errorDetail(err) });
   }
 }
 
@@ -164,7 +165,7 @@ async function register(req, res) {
       .status(201)
       .json({ user: { id: user._id, email: user.email, name: user.name } });
   } catch (err) {
-    res.status(400).json({ message: "Không thể đăng ký", error: err.message });
+    res.status(400).json({ message: "Không thể đăng ký", ...errorDetail(err) });
   }
 }
 
@@ -210,7 +211,7 @@ async function login(req, res) {
   } catch (err) {
     res
       .status(400)
-      .json({ message: "Không thể đăng nhập", error: err.message });
+      .json({ message: "Không thể đăng nhập", ...errorDetail(err) });
   }
 }
 
@@ -309,7 +310,7 @@ async function forgotPassword(req, res) {
   } catch (err) {
     res.status(500).json({
       message: "Có lỗi xảy ra, vui lòng thử lại sau",
-      error: err.message,
+      ...errorDetail(err),
     });
   }
 }
@@ -349,7 +350,7 @@ async function resetPassword(req, res) {
   } catch (err) {
     res
       .status(500)
-      .json({ message: "Không thể đặt lại mật khẩu", error: err.message });
+      .json({ message: "Không thể đặt lại mật khẩu", ...errorDetail(err) });
   }
 }
 

@@ -1,4 +1,5 @@
 const Video = require("../models/Video.model");
+const { errorDetail } = require("../utils/errorDetail");
 
 async function getVideos(req, res) {
   try {
@@ -10,7 +11,7 @@ async function getVideos(req, res) {
       .lean();
     res.json({ data: videos });
   } catch (err) {
-    res.status(500).json({ message: "Lỗi server", error: err.message });
+    res.status(500).json({ message: "Lỗi server", ...errorDetail(err) });
   }
 }
 
@@ -21,7 +22,7 @@ async function createVideo(req, res) {
   } catch (err) {
     res
       .status(400)
-      .json({ message: "Không thể tạo video", error: err.message });
+      .json({ message: "Không thể tạo video", ...errorDetail(err) });
   }
 }
 
@@ -35,7 +36,7 @@ async function updateVideo(req, res) {
       return res.status(404).json({ message: "Không tìm thấy video" });
     res.json({ data: video });
   } catch (err) {
-    res.status(400).json({ message: "Không thể cập nhật", error: err.message });
+    res.status(400).json({ message: "Không thể cập nhật", ...errorDetail(err) });
   }
 }
 
@@ -50,7 +51,7 @@ async function deleteVideo(req, res) {
       return res.status(404).json({ message: "Không tìm thấy video" });
     res.json({ message: "Đã ẩn video" });
   } catch (err) {
-    res.status(400).json({ message: "Không thể xóa", error: err.message });
+    res.status(400).json({ message: "Không thể xóa", ...errorDetail(err) });
   }
 }
 

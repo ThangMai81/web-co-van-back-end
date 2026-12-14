@@ -1,6 +1,7 @@
 const Course = require("../models/Course.model");
 const CourseDetail = require("../models/CourseDetail.model");
 const Review = require("../models/Review.model");
+const { errorDetail } = require("../utils/errorDetail");
 
 // POST /api/courses/:id/reviews — req.userId lấy từ middleware `protect`
 async function addReview(req, res) {
@@ -39,7 +40,7 @@ async function addReview(req, res) {
     }
     res
       .status(400)
-      .json({ message: "Không thể gửi đánh giá", error: err.message });
+      .json({ message: "Không thể gửi đánh giá", ...errorDetail(err) });
   }
 }
 

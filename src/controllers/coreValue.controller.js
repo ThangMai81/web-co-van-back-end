@@ -1,4 +1,5 @@
 const CoreValue = require("../models/CoreValue.model");
+const { errorDetail } = require("../utils/errorDetail");
 
 async function createCoreValue(req, res) {
   try {
@@ -7,7 +8,7 @@ async function createCoreValue(req, res) {
   } catch (err) {
     res
       .status(400)
-      .json({ message: "Không thể tạo giá trị cốt lõi", error: err.message });
+      .json({ message: "Không thể tạo giá trị cốt lõi", ...errorDetail(err) });
   }
 }
 
