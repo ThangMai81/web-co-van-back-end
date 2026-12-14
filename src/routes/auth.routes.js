@@ -13,7 +13,7 @@ const { protect } = require("../middleware/auth.middleware");
 
 const { createRateLimit } = require("../middleware/rateLimit.middleware");
 
-// Chặn dò mật khẩu / spam: mỗi IP tối đa 20 lần / 15 phút cho đăng nhập, đăng ký, quên & đặt lại mật khẩu.
+// Chặn dò mật khẩu / spam: mỗi IP tối đa 20 lần / 15 phút cho đăng nhập (cả Google), đăng ký, quên & đặt lại mật khẩu.
 const authLimit = createRateLimit({
   windowMs: 15 * 60 * 1000,
   max: 20,
@@ -21,7 +21,7 @@ const authLimit = createRateLimit({
 });
 const router = Router();
 
-router.post("/google", googleLogin);
+router.post("/google", authLimit, googleLogin);
 router.post("/register", authLimit, register);
 router.post("/login", authLimit, login);
 router.post("/logout", logout);
