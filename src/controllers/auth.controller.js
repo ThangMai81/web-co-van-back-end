@@ -107,6 +107,32 @@ async function getMe(req, res) {
   });
 }
 
+// Giống getMe nhưng luôn trả 200: khách chưa đăng nhập nhận { user: null } thay vì lỗi 401,
+// để trang web không ghi lỗi vào console ở mỗi lượt truy cập (Lighthouse trừ điểm khi có lỗi console).
+async function getSession(req, res) {
+  res.set("Cache-Control", "no-store");
+  const token = req.cookies?.token;
+  if (!token) return res.json({ user: null });
+
+  let userId;
+  try {
+    userId = jwt.verify(token, process.env.JWT_SECRET).userId;
+  } catch {
+    return res.json({ user: null });
+  }
+
+  const user = await User.findById(userId);
+  if (!user) return res.json({ user: null });
+  res.json({
+    user: {
+      id: user._id,
+      email: user.email,
+      name: user.name,
+      avatarUrl: user.avatarUrl,
+    },
+  });
+}
+
 async function register(req, res) {
   const { name, email, password } = req.body;
 
@@ -335,4 +361,5 @@ module.exports = {
   forgotPassword,
   resetPassword,
   getMe,
+  getSession,
 };
