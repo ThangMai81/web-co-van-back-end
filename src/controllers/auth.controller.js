@@ -21,7 +21,7 @@ function setAuthCookie(res, token) {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
     sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
-    maxAge: 7 * 24 * 60 * 60 * 1000, // 7 ngày
+    maxAge: 7 * 24 * 60 * 60 * 1000, // 7 ngày — trùng hạn JWT (expiresIn: "7d")
   });
 }
 
@@ -74,21 +74,6 @@ async function googleLogin(req, res) {
       .status(401)
       .json({ message: "Xác thực Google thất bại", ...errorDetail(err) });
   }
-}
-
-// Đổi tất cả 3 chỗ expiresIn: "7d" thành:
-{
-  expiresIn: "30d";
-}
-
-// Và trong setAuthCookie, đổi maxAge thành:
-function setAuthCookie(res, token) {
-  res.cookie("token", token, {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
-    maxAge: 30 * 24 * 60 * 60 * 1000, // 30 ngày
-  });
 }
 
 // Thêm hàm mới, export thêm "getMe"
