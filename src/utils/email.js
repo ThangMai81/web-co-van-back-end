@@ -19,11 +19,18 @@ class EmailProviderError extends Error {
   }
 }
 
+// Địa chỉ gửi: onboarding@resend.dev là tên miền thử của Resend, CHỈ gửi được tới email chủ tài khoản Resend
+// (khách khác bị từ chối → "Quên mật khẩu" không tới tay họ). Khi đã xác minh tên miền riêng trên Resend,
+// đặt EMAIL_FROM trên Render, vd: "Sunshine Center <no-reply@ten-mien-cua-ban.vn>".
+function emailFrom() {
+  return process.env.EMAIL_FROM?.trim() || "Sunshine Center <onboarding@resend.dev>";
+}
+
 async function sendResetPasswordEmail(toEmail, resetLink) {
   const resend = getResendClient();
 
   const { data, error } = await resend.emails.send({
-    from: "Sunshine Center <onboarding@resend.dev>",
+    from: emailFrom(),
     to: toEmail,
     subject: "Đặt lại mật khẩu - Sunshine Center",
     text: `Bạn vừa yêu cầu đặt lại mật khẩu cho tài khoản Sunshine Center.\n\nBấm vào liên kết sau để đặt mật khẩu mới (hiệu lực 15 phút):\n${resetLink}\n\nNếu bạn không yêu cầu điều này, hãy bỏ qua email này.`,
@@ -122,7 +129,7 @@ async function sendInquiryNotification(inquiry) {
 
   const { subject, text, html } = buildInquiryEmail(inquiry);
   const { data, error } = await getResendClient().emails.send({
-    from: "Sunshine Center <onboarding@resend.dev>",
+    from: emailFrom(),
     to,
     subject,
     text,

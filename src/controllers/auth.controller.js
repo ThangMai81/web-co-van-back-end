@@ -272,10 +272,12 @@ async function forgotPassword(req, res) {
               "Dịch vụ gửi email đang tạm giới hạn số lượt gửi. Vui lòng kiểm tra lại email trước đó (kể cả mục Spam) hoặc thử lại sau vài phút.",
           });
         }
-        // Resend từ chối vì lý do khác (vd domain chưa xác thực, địa chỉ không hợp lệ...)
+        // Resend từ chối vì lý do khác (vd tên miền gửi chưa xác minh → chỉ gửi được cho chủ tài khoản Resend).
+        // Thử lại không giúp được gì → ghi log cho quản trị và chỉ cho người dùng cách được hỗ trợ ngay.
+        console.error("[forgotPassword] Resend từ chối gửi email:", emailErr.message);
         return res.status(502).json({
           message:
-            "Không thể gửi email lúc này do sự cố từ dịch vụ email. Vui lòng thử lại sau ít phút.",
+            "Hiện chưa gửi được email đặt lại mật khẩu. Vui lòng gọi 0935 626 186 để Sunshine Center hỗ trợ lấy lại tài khoản.",
         });
       }
 
