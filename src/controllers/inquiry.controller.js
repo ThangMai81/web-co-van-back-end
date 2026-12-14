@@ -1,9 +1,22 @@
+const jwt = require("jsonwebtoken");
 const Inquiry = require("../models/Inquiry.model");
 const { sendInquiryNotification } = require("../utils/email");
 const { errorDetail } = require("../utils/errorDetail");
 
+// Gắn yêu cầu với tài khoản CHỈ khi có cookie đăng nhập hợp lệ — không tin userId do client gửi lên
+// (trước đây ai cũng có thể gắn yêu cầu vào tài khoản người khác bằng cách gửi userId tùy ý).
+function sessionUserId(req) {
+  const token = req.cookies?.token;
+  if (!token) return null;
+  try {
+    return jwt.verify(token, process.env.JWT_SECRET).userId || null;
+  } catch {
+    return null;
+  }
+}
+
 async function createInquiry(req, res) {
-  const { name, phone, age, concern, concernDetail, email, userId, coachName } = req.body;
+  const { name, phone, age, concern, concernDetail, email, coachName } = req.body;
 
   if (!name || !phone || !age || !concern || !email) {
     return res.status(400).json({ message: "Vui lòng điền đầy đủ thông tin" });
@@ -19,8 +32,7 @@ async function createInquiry(req, res) {
     tooLong(concernDetail, 2000) ||
     tooLong(coachName, 120) ||
     (typeof age !== "number" && typeof age !== "string") ||
-    String(age).length > 4 ||
-    (userId != null && userId !== "" && !/^[a-f0-9]{24}$/i.test(String(userId)))
+    String(age).length > 4
   ) {
     return res.status(400).json({ message: "Thông tin gửi lên không hợp lệ" });
   }
@@ -46,7 +58,7 @@ async function createInquiry(req, res) {
       concernDetail: concernDetail || "",
       coachName: coachName || "",
       email,
-      userId: userId || null,
+      userId: sessionUserId(req),
     });
     res.status(201).json({ success: true, data: inquiry });
     // Báo cho trung tâm qua email (nếu đã cấu hình). Chạy sau khi đã trả lời khách; lỗi gửi chỉ ghi log.
