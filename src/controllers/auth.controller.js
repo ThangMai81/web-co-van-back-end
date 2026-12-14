@@ -236,14 +236,9 @@ async function forgotPassword(req, res) {
       user.resetPasswordRequestedAt &&
       Date.now() - user.resetPasswordRequestedAt.getTime() < RESET_COOLDOWN_MS
     ) {
-      const secondsLeft = Math.ceil(
-        (RESET_COOLDOWN_MS -
-          (Date.now() - user.resetPasswordRequestedAt.getTime())) /
-          1000,
-      );
-      return res.status(429).json({
-        message: `Chúng tôi vừa gửi email cho bạn cách đây không lâu. Vui lòng kiểm tra hộp thư (kể cả mục Spam) trước khi yêu cầu gửi lại — hoặc thử lại sau ${secondsLeft} giây.`,
-      });
+      // Không gửi thêm email, nhưng trả đúng câu chung như email không tồn tại: nếu báo 429 riêng
+      // thì gửi 2 lần liên tiếp là dò được email nào đã đăng ký. (Trang thành công đã nhắc xem mục Spam.)
+      return res.json(genericSentResponse);
     }
 
     const rawToken = crypto.randomBytes(32).toString("hex");
