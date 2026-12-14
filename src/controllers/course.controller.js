@@ -38,6 +38,8 @@ async function getCourses(req, res) {
           instructor: d?.instructor || null,
           ratingAverage: d?.ratingAverage ?? 0,
           ratingCount: d?.ratingCount ?? 0,
+          // Lần cập nhật gần nhất của khoá học hoặc phần chi tiết (front-end dùng cho lastmod trong sitemap).
+          updatedAt: [c.updatedAt, d?.updatedAt].filter(Boolean).sort((x, y) => new Date(y) - new Date(x))[0] || null,
         };
       });
 
