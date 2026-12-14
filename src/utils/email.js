@@ -56,4 +56,84 @@ async function sendResetPasswordEmail(toEmail, resetLink) {
   return data;
 }
 
-module.exports = { sendResetPasswordEmail, EmailProviderError };
+// ---- Báo cho trung tâm khi có khách gửi form liên hệ / đặt lịch ----
+// Chỉ gửi khi đặt biến môi trường INQUIRY_NOTIFY_EMAIL (và RESEND_API_KEY). Lưu ý: với địa chỉ gửi
+// onboarding@resend.dev, Resend chỉ cho gửi tới email của chính chủ tài khoản Resend.
+const CONCERN_LABELS = {
+  tim_lai_chinh_minh: "Tìm lại chính mình",
+  chua_lanh_ton_thuong: "Chữa lành tổn thương",
+  vuot_qua_bat_luc: "Vượt qua cảm giác bất lực",
+  dinh_huong_muc_tieu: "Định hướng mục tiêu",
+  lam_cha_me_tot_hon: "Làm cha mẹ tốt hơn",
+  su_nghiep_be_tac: "Sự nghiệp bế tắc",
+  chuyen_di_trai_nghiem: "Tham gia chuyến đi, trải nghiệm",
+  khac: "Điều khác",
+};
+
+function escapeHtml(value) {
+  return String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+// Tách riêng phần dựng nội dung để kiểm tra được mà không cần gửi email thật.
+function buildInquiryEmail(inquiry) {
+  const rows = [
+    ["Họ tên", inquiry.name],
+    ["Số điện thoại", inquiry.phone],
+    ["Email", inquiry.email],
+    ["Tuổi", inquiry.age],
+    ["Quan tâm", CONCERN_LABELS[inquiry.concern] || inquiry.concern],
+    ["Đặt lịch với coach", inquiry.coachName],
+    ["Chi tiết", inquiry.concernDetail],
+  ].filter(([, value]) => value !== undefined && value !== null && String(value).trim() !== "");
+
+  const subjectName = String(inquiry.name || "").replace(/[\r\n]+/g, " ").slice(0, 60);
+  const subject = inquiry.coachName
+    ? `Yêu cầu đặt lịch coaching mới — ${subjectName}`
+    : `Khách liên hệ mới — ${subjectName}`;
+  const text = rows.map(([label, value]) => `${label}: ${value}`).join("\n");
+  const html = `
+      <div style="font-family: Arial, sans-serif; max-width: 560px; margin: 0 auto; color: #142850;">
+        <p>Có khách vừa gửi thông tin trên website Sunshine Center:</p>
+        <table style="border-collapse: collapse; width: 100%;">
+          ${rows
+            .map(
+              ([label, value]) =>
+                `<tr><td style="padding: 6px 12px 6px 0; vertical-align: top; color: #555; white-space: nowrap;">${escapeHtml(label)}</td><td style="padding: 6px 0; white-space: pre-wrap;">${escapeHtml(value)}</td></tr>`,
+            )
+            .join("")}
+        </table>
+      </div>
+    `;
+  return { subject, text, html };
+}
+
+async function sendInquiryNotification(inquiry) {
+  const to = process.env.INQUIRY_NOTIFY_EMAIL;
+  if (!to || !process.env.RESEND_API_KEY) return { skipped: true };
+
+  const { subject, text, html } = buildInquiryEmail(inquiry);
+  const { data, error } = await getResendClient().emails.send({
+    from: "Sunshine Center <onboarding@resend.dev>",
+    to,
+    subject,
+    text,
+    html,
+    ...(inquiry.email ? { replyTo: inquiry.email } : {}),
+  });
+  if (error) {
+    throw new EmailProviderError(error.message || "Nhà cung cấp email từ chối gửi", { raw: error });
+  }
+  return data;
+}
+
+module.exports = {
+  sendResetPasswordEmail,
+  sendInquiryNotification,
+  buildInquiryEmail,
+  EmailProviderError,
+};

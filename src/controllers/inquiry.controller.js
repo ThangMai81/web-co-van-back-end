@@ -1,4 +1,5 @@
 const Inquiry = require("../models/Inquiry.model");
+const { sendInquiryNotification } = require("../utils/email");
 
 async function createInquiry(req, res) {
   const { name, phone, age, concern, concernDetail, email, userId, coachName } = req.body;
@@ -35,6 +36,10 @@ async function createInquiry(req, res) {
       userId: userId || null,
     });
     res.status(201).json({ success: true, data: inquiry });
+    // Báo cho trung tâm qua email (nếu đã cấu hình). Chạy sau khi đã trả lời khách; lỗi gửi chỉ ghi log.
+    sendInquiryNotification(inquiry).catch((err) => {
+      console.error("Không gửi được email báo khách liên hệ:", err.message);
+    });
   } catch (err) {
     res
       .status(400)
