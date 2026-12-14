@@ -101,11 +101,15 @@ function buildInquiryEmail(inquiry) {
   const subjectName = String(inquiry.name || "").replace(/[\r\n]+/g, " ").slice(0, 60);
   // Form gửi kèm "Hỏi về: <chương trình/khóa học>" ở dòng đầu phần chi tiết khi khách đến từ trang đó.
   const askAbout = /^Hỏi về: (.+)$/m.exec(String(inquiry.concernDetail || ""))?.[1]?.replace(/[\r\n]+/g, " ").slice(0, 80);
+  // Hộp thoại đăng ký chuyến đi (trang chủ) gửi "Đăng ký đồng hành: <tên chuyến>" ở dòng đầu.
+  const tripSignup = /^Đăng ký đồng hành: (.+)$/m.exec(String(inquiry.concernDetail || ""))?.[1]?.replace(/[\r\n]+/g, " ").slice(0, 80);
   const subject = inquiry.coachName
     ? `Yêu cầu đặt lịch coaching mới — ${subjectName}`
-    : askAbout
-      ? `Khách hỏi về ${askAbout} — ${subjectName}`
-      : `Khách liên hệ mới — ${subjectName}`;
+    : tripSignup
+      ? `Đăng ký chuyến đi: ${tripSignup} — ${subjectName}`
+      : askAbout
+        ? `Khách hỏi về ${askAbout} — ${subjectName}`
+        : `Khách liên hệ mới — ${subjectName}`;
   const text = rows.map(([label, value]) => `${label}: ${value}`).join("\n");
   const html = `
       <div style="font-family: Arial, sans-serif; max-width: 560px; margin: 0 auto; color: #142850;">
