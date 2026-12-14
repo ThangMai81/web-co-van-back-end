@@ -15,6 +15,8 @@ const inquirySchema = new Schema(
         "dinh_huong_muc_tieu",
         "lam_cha_me_tot_hon",
         "su_nghiep_be_tac",
+        // Muốn tham gia chuyến đi/chương trình trải nghiệm (vd. nhận thông báo chuyến leo núi tiếp theo)
+        "chuyen_di_trai_nghiem",
         "khac",
       ],
     },
