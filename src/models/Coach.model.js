@@ -9,6 +9,8 @@ const coachSchema = new Schema(
     initials: { type: String, required: true, trim: true },
     accent: { type: String, default: "#ffcc00" },
     quote: { type: String, required: true, trim: true },
+    // Câu trích dẫn riêng cho thẻ cuối phần câu chuyện (khác câu giới thiệu ở đầu trang); trống thì ẩn thẻ.
+    signatureQuote: { type: String, trim: true },
     bio: { type: String, required: true, trim: true },
     approach: { type: String, required: true, trim: true },
     focusAreas: { type: [String], default: [] },
