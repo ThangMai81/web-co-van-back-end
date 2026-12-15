@@ -63,8 +63,11 @@ async function sendResetPasswordEmail(toEmail, resetLink) {
       <div style="font-family: Arial, sans-serif; max-width: 480px; margin: 0 auto; color: #333;">
         <p>Xin chào,</p>
         <p>Bạn vừa yêu cầu đặt lại mật khẩu cho tài khoản Sunshine Center.</p>
-        <p>Bấm vào liên kết sau để đặt mật khẩu mới (hiệu lực 15 phút):</p>
-        <p><a href="${resetLink}">${resetLink}</a></p>
+        <p>Bấm nút dưới đây để đặt mật khẩu mới (hiệu lực 15 phút):</p>
+        <p style="margin: 24px 0;">
+          <a href="${resetLink}" style="display: inline-block; background: #fece01; color: #142850; font-weight: bold; text-decoration: none; padding: 12px 24px; border-radius: 999px;">Đặt lại mật khẩu</a>
+        </p>
+        <p style="font-size: 13px; color: #666;">Nếu nút không bấm được, hãy sao chép liên kết này vào trình duyệt:<br><a href="${resetLink}" style="color: #142850; word-break: break-all;">${resetLink}</a></p>
         <p>Nếu bạn không yêu cầu điều này, hãy bỏ qua email này — mật khẩu của bạn vẫn an toàn.</p>
         <p>— Sunshine Center</p>
       </div>
