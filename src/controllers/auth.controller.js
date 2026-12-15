@@ -141,6 +141,10 @@ async function register(req, res) {
   if (password.length < 6) {
     return res.status(400).json({ message: "Mật khẩu phải có ít nhất 6 ký tự" });
   }
+  // Cùng quy tắc với form liên hệ: email sai định dạng thì không thể nhận thư đặt lại mật khẩu.
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+    return res.status(400).json({ message: "Email không hợp lệ" });
+  }
 
   try {
     const existing = await findUserByEmail(email);
@@ -149,7 +153,7 @@ async function register(req, res) {
     }
 
     const hashedPassword = await bcrypt.hash(password, 10);
-    const user = await User.create({ name, email: normalizeEmail(email), password: hashedPassword });
+    const user = await User.create({ name: name.trim(), email: normalizeEmail(email), password: hashedPassword });
 
     const accessToken = jwt.sign(
       { userId: user._id, email: user.email },
