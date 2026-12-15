@@ -21,6 +21,7 @@ function findUserByEmail(email) {
   return User.findOne({ email: { $regex: `^${escaped}$`, $options: "i" } });
 }
 const { issuedBeforePasswordChange } = require("../utils/tokenFreshness");
+const { primaryFrontendUrl } = require("../utils/frontendOrigins");
 const {
   sendResetPasswordEmail,
   EmailProviderError,
@@ -264,7 +265,7 @@ async function forgotPassword(req, res) {
     user.resetPasswordRequestedAt = new Date();
     await user.save();
 
-    const resetLink = `${process.env.FRONTEND_URL}/reset-password/${rawToken}`;
+    const resetLink = `${primaryFrontendUrl()}/reset-password/${rawToken}`;
 
     try {
       await sendResetPasswordEmail(user.email, resetLink);

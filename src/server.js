@@ -14,6 +14,7 @@ const videoRoutes = require("./routes/video.routes");
 const coachRoutes = require("./routes/coach.routes");
 const cookieParser = require("cookie-parser");
 const { securityHeaders } = require("./middleware/securityHeaders.middleware");
+const { frontendOrigins } = require("./utils/frontendOrigins");
 const path = require("path");
 
 const app = express();
@@ -26,8 +27,10 @@ app.use(securityHeaders);
 // app.use(helmet());
 app.use(
   cors({
-    origin: process.env.FRONTEND_URL,
-    credentials: true || "http://localhost:3000",
+    // Nhận mọi địa chỉ trong FRONTEND_URL (danh sách phân tách dấu phẩy, xem utils/frontendOrigins).
+    // Origin lạ: không gắn header CORS (trình duyệt tự chặn), không ném lỗi 500.
+    origin: (origin, callback) => callback(null, !origin || frontendOrigins().includes(origin)),
+    credentials: true,
   }),
 );
 
