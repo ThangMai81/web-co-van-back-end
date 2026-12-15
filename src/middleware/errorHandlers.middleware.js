@@ -18,6 +18,10 @@ function errorHandler(err, req, res, next) {
     return res.status(403).json({ message: "Nguồn truy cập không được phép" });
   }
   const status = Number(err.status || err.statusCode) || 500;
+  // Express 5 báo "Failed to decode param '%E0%A4%A'" (tiếng Anh, lặp lại chuỗi khách gõ) khi đường dẫn có ký tự % hỏng.
+  if (status === 400 && /^Failed to decode param/.test(err.message || "")) {
+    return res.status(400).json({ message: "Đường dẫn không hợp lệ" });
+  }
   if (status >= 500) console.error("[error]", req.method, req.originalUrl, err);
   res.status(status).json({ message: status >= 500 ? "Máy chủ đang gặp lỗi, vui lòng thử lại sau" : err.message || "Yêu cầu không hợp lệ" });
 }
