@@ -2,6 +2,11 @@ const { Resend } = require("resend");
 
 let resendClient;
 
+// Báo ngay trong log khởi động (Render → Logs) khi thiếu cấu hình, thay vì đợi khách bấm "Quên mật khẩu" mới lộ lỗi.
+if (!process.env.RESEND_API_KEY && process.env.NODE_ENV !== "test") {
+  console.warn("[email] Thiếu RESEND_API_KEY: chưa gửi được email đặt lại mật khẩu và email báo khách liên hệ.");
+}
+
 function getResendClient() {
   // Thiếu khóa thì Resend ném lỗi chung "Missing API key" → báo rõ là lỗi CẤU HÌNH để ghi log đúng chỗ.
   if (!process.env.RESEND_API_KEY) {
