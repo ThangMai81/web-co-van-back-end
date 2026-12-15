@@ -174,9 +174,33 @@ function buildInquiryEmail(inquiry) {
   return { subject, text, html };
 }
 
+// Gói Resend miễn phí chỉ có 100 email/ngày, dùng chung với email đặt lại mật khẩu. Giới hạn riêng email báo
+// khách liên hệ để nếu bị spam (nhiều IP) thì vẫn còn chỗ cho email đặt lại mật khẩu. Yêu cầu vẫn được lưu trong DB.
+const INQUIRY_DAILY_CAP = Number(process.env.INQUIRY_NOTIFY_DAILY_CAP) || 50;
+const inquiryQuota = { day: "", sent: 0, warned: false };
+
+function vietnamDay(now = Date.now()) {
+  return new Date(now + 7 * 60 * 60 * 1000).toISOString().slice(0, 10);
+}
+
+function takeInquiryQuota(now = Date.now()) {
+  const day = vietnamDay(now);
+  if (inquiryQuota.day !== day) Object.assign(inquiryQuota, { day, sent: 0, warned: false });
+  if (inquiryQuota.sent >= INQUIRY_DAILY_CAP) {
+    if (!inquiryQuota.warned) {
+      inquiryQuota.warned = true;
+      console.warn(`[email] Đã gửi ${INQUIRY_DAILY_CAP} email báo khách hôm nay; các yêu cầu tiếp theo chỉ lưu trong DB.`);
+    }
+    return false;
+  }
+  inquiryQuota.sent += 1;
+  return true;
+}
+
 async function sendInquiryNotification(inquiry) {
   const to = process.env.INQUIRY_NOTIFY_EMAIL;
   if (!to || !process.env.RESEND_API_KEY) return { skipped: true };
+  if (!takeInquiryQuota()) return { skipped: true, reason: "daily_cap" };
 
   const { subject, text, html } = buildInquiryEmail(inquiry);
   const { data, error } = await getResendClient().emails.send({
@@ -198,4 +222,5 @@ module.exports = {
   sendInquiryNotification,
   buildInquiryEmail,
   EmailProviderError,
+  takeInquiryQuota,
 };
