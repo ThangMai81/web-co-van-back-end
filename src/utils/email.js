@@ -3,6 +3,10 @@ const { Resend } = require("resend");
 let resendClient;
 
 function getResendClient() {
+  // Thiếu khóa thì Resend ném lỗi chung "Missing API key" → báo rõ là lỗi CẤU HÌNH để ghi log đúng chỗ.
+  if (!process.env.RESEND_API_KEY) {
+    throw new EmailProviderError("RESEND_API_KEY chưa được cấu hình trên máy chủ");
+  }
   if (!resendClient) {
     resendClient = new Resend(process.env.RESEND_API_KEY);
   }

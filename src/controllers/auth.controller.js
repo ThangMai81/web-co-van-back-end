@@ -294,10 +294,11 @@ async function forgotPassword(req, res) {
         });
       }
 
-      // Lỗi mạng/kết nối thật sự (timeout, mất kết nối...), không phải provider từ chối
+      // Máy chủ không kết nối được tới Resend (timeout…). Không phải lỗi mạng của khách → ghi log, chỉ cách được hỗ trợ.
+      console.error("[forgotPassword] Không gửi được email:", emailErr?.message || emailErr);
       return res.status(502).json({
         message:
-          "Không thể kết nối tới dịch vụ gửi email. Vui lòng kiểm tra mạng và thử lại.",
+          "Hiện chưa gửi được email đặt lại mật khẩu. Vui lòng thử lại sau ít phút hoặc gọi 0935 626 186 để Sunshine Center hỗ trợ.",
       });
     }
 
