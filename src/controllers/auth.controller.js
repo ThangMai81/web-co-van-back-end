@@ -20,6 +20,7 @@ function findUserByEmail(email) {
   const escaped = normalizeEmail(email).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   return User.findOne({ email: { $regex: `^${escaped}$`, $options: "i" } });
 }
+const { issuedBeforePasswordChange } = require("../utils/tokenFreshness");
 const {
   sendResetPasswordEmail,
   EmailProviderError,
@@ -111,15 +112,15 @@ async function getSession(req, res) {
   const token = req.cookies?.token;
   if (!token) return res.json({ user: null });
 
-  let userId;
+  let decoded;
   try {
-    userId = jwt.verify(token, process.env.JWT_SECRET).userId;
+    decoded = jwt.verify(token, process.env.JWT_SECRET);
   } catch {
     return res.json({ user: null });
   }
 
-  const user = await User.findById(userId);
-  if (!user) return res.json({ user: null });
+  const user = await User.findById(decoded.userId);
+  if (!user || issuedBeforePasswordChange(decoded, user)) return res.json({ user: null });
   res.json({
     user: {
       id: user._id,
@@ -333,6 +334,8 @@ async function resetPassword(req, res) {
     }
 
     user.password = await bcrypt.hash(password, 10);
+    // Đăng xuất mọi phiên cũ (lùi 1 giây vì iat của JWT làm tròn xuống theo giây).
+    user.passwordChangedAt = new Date(Date.now() - 1000);
     user.resetPasswordToken = undefined;
     user.resetPasswordExpires = undefined;
     await user.save();

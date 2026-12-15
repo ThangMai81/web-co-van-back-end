@@ -10,6 +10,8 @@ const userSchema = new Schema(
     resetPasswordToken: { type: String },
     resetPasswordExpires: { type: Date },
     resetPasswordRequestedAt: { type: Date },
+    // Thời điểm đổi mật khẩu gần nhất: token phát hành trước mốc này bị từ chối (xem utils/tokenFreshness).
+    passwordChangedAt: { type: Date },
   },
   { timestamps: true },
 );
