@@ -117,7 +117,13 @@ function contactCell(label, value) {
   const text = escapeHtml(value);
   if (label === "Số điện thoại") {
     const digits = String(value).replace(/[^\d+]/g, "");
-    return digits ? `<a href="tel:${escapeHtml(digits)}" style="color: #142850; font-weight: bold;">${text}</a>` : text;
+    if (!digits) return text;
+    const call = `<a href="tel:${escapeHtml(digits)}" style="color: #142850; font-weight: bold;">${text}</a>`;
+    // Số di động Việt Nam (0xxxxxxxxx hoặc +84xxxxxxxxx) → thêm link mở chat Zalo để nhắn khách trước khi gọi.
+    const local = digits.replace(/^\+?84(?=\d{9}$)/, "0");
+    return /^0\d{9}$/.test(local)
+      ? `${call} &nbsp;·&nbsp; <a href="https://zalo.me/${local}" style="color: #0068ff;">Nhắn Zalo</a>`
+      : call;
   }
   if (label === "Email" && /^[^\s@<>"]+@[^\s@<>"]+$/.test(String(value))) {
     return `<a href="mailto:${text}" style="color: #142850;">${text}</a>`;
