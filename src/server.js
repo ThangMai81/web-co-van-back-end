@@ -14,6 +14,7 @@ const videoRoutes = require("./routes/video.routes");
 const coachRoutes = require("./routes/coach.routes");
 const cookieParser = require("cookie-parser");
 const { securityHeaders } = require("./middleware/securityHeaders.middleware");
+const { notFound, errorHandler } = require("./middleware/errorHandlers.middleware");
 const { frontendOrigins } = require("./utils/frontendOrigins");
 const path = require("path");
 
@@ -63,23 +64,9 @@ app.use("/api/videos", videoRoutes);
 app.use("/api/coaches", coachRoutes);
 app.use("/auth", authRoutes);
 
-const allowedOrigins = [
-  process.env.FRONTEND_URL, // vd: https://sunshinecenter.vn
-  "http://localhost:3000", // vẫn giữ để bạn test local song song
-];
-
-app.use(
-  cors({
-    origin: (origin, callback) => {
-      if (!origin || allowedOrigins.includes(origin)) {
-        callback(null, true);
-      } else {
-        callback(new Error("Not allowed by CORS"));
-      }
-    },
-    credentials: true,
-  }),
-);
+// Đường dẫn không khớp route nào và mọi lỗi (JSON hỏng, CORS…) đều trả JSON — đặt sau tất cả route.
+app.use(notFound);
+app.use(errorHandler);
 
 const PORT = process.env.PORT || 3001;
 
