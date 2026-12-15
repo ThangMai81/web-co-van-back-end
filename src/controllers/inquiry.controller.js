@@ -38,7 +38,12 @@ async function createInquiry(req, res) {
   }
 
   // Định dạng — khớp kiểm tra trên form (front-end), để gọi API trực tiếp cũng không lọt dữ liệu rác.
-  if (!/^[0-9+()\s.\-]{8,30}$/.test(phone)) {
+  if (!name.trim()) {
+    return res.status(400).json({ message: "Vui lòng nhập họ và tên" });
+  }
+  // Số điện thoại: chỉ ký tự cho phép VÀ có 8–15 chữ số (chặn chuỗi toàn dấu như "--------").
+  const phoneDigits = phone.replace(/\D/g, "").length;
+  if (!/^[0-9+()\s.\-]{8,30}$/.test(phone) || phoneDigits < 8 || phoneDigits > 15) {
     return res.status(400).json({ message: "Số điện thoại không hợp lệ" });
   }
   const ageNumber = Number(age);
