@@ -22,8 +22,23 @@ class EmailProviderError extends Error {
 // Địa chỉ gửi: onboarding@resend.dev là tên miền thử của Resend, CHỈ gửi được tới email chủ tài khoản Resend
 // (khách khác bị từ chối → "Quên mật khẩu" không tới tay họ). Khi đã xác minh tên miền riêng trên Resend,
 // đặt EMAIL_FROM trên Render, vd: "Sunshine Center <no-reply@ten-mien-cua-ban.vn>".
+const DEFAULT_FROM = "Sunshine Center <onboarding@resend.dev>";
+// Hộp thư miễn phí (gmail, yahoo, outlook…) không xác minh được trên Resend → gửi "từ" địa chỉ đó sẽ bị từ chối.
+// Nếu EMAIL_FROM là hộp thư kiểu này: vẫn gửi bằng địa chỉ thử của Resend, còn địa chỉ đó thành Reply-To
+// (khách bấm Trả lời là tới hộp thư của trung tâm). Khi có tên miền riêng đã xác minh thì dùng thẳng.
+const FREE_MAIL = /@(gmail|googlemail|yahoo|ymail|outlook|hotmail|live|icloud|me)\.[a-z.]+>?$/i;
+
 function emailFrom() {
-  return process.env.EMAIL_FROM?.trim() || "Sunshine Center <onboarding@resend.dev>";
+  const configured = process.env.EMAIL_FROM?.trim();
+  if (!configured || FREE_MAIL.test(configured)) return DEFAULT_FROM;
+  return configured;
+}
+
+function centerReplyTo() {
+  const configured = process.env.EMAIL_FROM?.trim();
+  if (!configured || !FREE_MAIL.test(configured)) return undefined;
+  const match = configured.match(/<([^>]+)>/);
+  return (match ? match[1] : configured).trim();
 }
 
 async function sendResetPasswordEmail(toEmail, resetLink) {
@@ -32,6 +47,7 @@ async function sendResetPasswordEmail(toEmail, resetLink) {
   const { data, error } = await resend.emails.send({
     from: emailFrom(),
     to: toEmail,
+    ...(centerReplyTo() ? { replyTo: centerReplyTo() } : {}),
     subject: "Đặt lại mật khẩu - Sunshine Center",
     text: `Bạn vừa yêu cầu đặt lại mật khẩu cho tài khoản Sunshine Center.\n\nBấm vào liên kết sau để đặt mật khẩu mới (hiệu lực 15 phút):\n${resetLink}\n\nNếu bạn không yêu cầu điều này, hãy bỏ qua email này.`,
     html: `
