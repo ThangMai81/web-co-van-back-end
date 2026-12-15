@@ -103,6 +103,19 @@ function escapeHtml(value) {
 }
 
 // Tách riêng phần dựng nội dung để kiểm tra được mà không cần gửi email thật.
+// Số điện thoại / email bấm được ngay trên điện thoại (gọi lại khách nhanh hơn).
+function contactCell(label, value) {
+  const text = escapeHtml(value);
+  if (label === "Số điện thoại") {
+    const digits = String(value).replace(/[^\d+]/g, "");
+    return digits ? `<a href="tel:${escapeHtml(digits)}" style="color: #142850; font-weight: bold;">${text}</a>` : text;
+  }
+  if (label === "Email" && /^[^\s@<>"]+@[^\s@<>"]+$/.test(String(value))) {
+    return `<a href="mailto:${text}" style="color: #142850;">${text}</a>`;
+  }
+  return text;
+}
+
 function buildInquiryEmail(inquiry) {
   const rows = [
     ["Họ tên", inquiry.name],
@@ -134,7 +147,7 @@ function buildInquiryEmail(inquiry) {
           ${rows
             .map(
               ([label, value]) =>
-                `<tr><td style="padding: 6px 12px 6px 0; vertical-align: top; color: #555; white-space: nowrap;">${escapeHtml(label)}</td><td style="padding: 6px 0; white-space: pre-wrap;">${escapeHtml(value)}</td></tr>`,
+                `<tr><td style="padding: 6px 12px 6px 0; vertical-align: top; color: #555; white-space: nowrap;">${escapeHtml(label)}</td><td style="padding: 6px 0; white-space: pre-wrap;">${contactCell(label, value)}</td></tr>`,
             )
             .join("")}
         </table>
