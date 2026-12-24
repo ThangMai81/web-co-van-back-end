@@ -2,6 +2,7 @@ const jwt = require("jsonwebtoken");
 const Inquiry = require("../models/Inquiry.model");
 const { sendInquiryNotification } = require("../utils/email");
 const { errorDetail } = require("../utils/errorDetail");
+const { isSlug } = require("../utils/journey");
 
 // Gắn yêu cầu với tài khoản CHỈ khi có cookie đăng nhập hợp lệ — không tin userId do client gửi lên
 // (trước đây ai cũng có thể gắn yêu cầu vào tài khoản người khác bằng cách gửi userId tùy ý).
@@ -16,7 +17,7 @@ function sessionUserId(req) {
 }
 
 async function createInquiry(req, res) {
-  const { name, phone, age, concern, concernDetail, email, coachName } = req.body;
+  const { name, phone, age, concern, concernDetail, email, coachName, programSlug } = req.body;
 
   if (!name || !phone || !age || !concern || !email) {
     return res.status(400).json({ message: "Vui lòng điền đầy đủ thông tin" });
@@ -62,6 +63,8 @@ async function createInquiry(req, res) {
       concern,
       concernDetail: concernDetail || "",
       coachName: coachName || "",
+      // Sai dạng thì bỏ qua, không chặn khách gửi yêu cầu.
+      programSlug: isSlug(programSlug) ? programSlug : "",
       email,
       userId: sessionUserId(req),
     });

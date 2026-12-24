@@ -12,6 +12,7 @@ const inquiryRoutes = require("./routes/inquiry.routes");
 const courseDetailRoutes = require("./routes/courseDetail.routes");
 const videoRoutes = require("./routes/video.routes");
 const coachRoutes = require("./routes/coach.routes");
+const journeyRoutes = require("./routes/journey.routes");
 const cookieParser = require("cookie-parser");
 const { securityHeaders } = require("./middleware/securityHeaders.middleware");
 const { notFound, errorHandler } = require("./middleware/errorHandlers.middleware");
@@ -62,6 +63,7 @@ app.use("/api/inquiries", inquiryRoutes);
 app.use("/api/course-details", courseDetailRoutes);
 app.use("/api/videos", videoRoutes);
 app.use("/api/coaches", coachRoutes);
+app.use("/api/journeys", journeyRoutes);
 app.use("/auth", authRoutes);
 
 // Đường dẫn không khớp route nào và mọi lỗi (JSON hỏng, CORS…) đều trả JSON — đặt sau tất cả route.

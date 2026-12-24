@@ -21,6 +21,8 @@ const inquirySchema = new Schema(
       ],
     },
     concernDetail: { type: String, trim: true, default: "" },
+    // Chương trình khách đang hỏi/đăng ký (slug), để trang "Hành trình của bạn" biết là chuyến nào.
+    programSlug: { type: String, trim: true, default: "" },
     coachName: { type: String, trim: true, default: "" },
     email: { type: String, required: true },
     userId: { type: Schema.Types.ObjectId, ref: "User", default: null },
