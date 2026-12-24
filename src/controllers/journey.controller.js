@@ -25,9 +25,9 @@ async function getMyJourney(req, res) {
   if (user.googleId) mine.push({ userId: null, email: user.email.toLowerCase() });
   const wishYear = parseYear(req.query.wishYear);
   const [programs, members, inquiries, wish] = await Promise.all([
-    Program.find({ isActive: { $ne: false } }).select("slug title schedule category dateStart").lean(),
+    Program.find({ isActive: { $ne: false } }).select("slug title schedule category dateStart status").lean(),
     TripMember.find({ $or: mine }).select("programSlug").lean(),
-    Inquiry.find({ userId: user._id, concern: "chuyen_di_trai_nghiem" }).select("programSlug concernDetail").lean(),
+    Inquiry.find({ userId: user._id, concern: "chuyen_di_trai_nghiem" }).select("concernDetail").lean(),
     wishYear ? YearWish.findOne({ userId: user._id, year: wishYear }).select("choices").lean() : null,
   ]);
   res.json({ success: true, data: { trips: buildJourney({ programs, members, inquiries }), wishes: wish?.choices ?? [] } });

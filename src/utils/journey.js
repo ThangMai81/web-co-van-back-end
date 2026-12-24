@@ -7,9 +7,8 @@ function programYear(program) {
   return match ? Number(match[1]) : null;
 }
 
-/** Phiếu mới có programSlug; phiếu cũ chỉ có dòng "Hỏi về: chương trình <tên>" do form tự ghi. */
+/** Form liên hệ tự ghi dòng "Hỏi về: chương trình <tên>" khi khách bấm từ trang chương trình. */
 function inquiryProgramSlug(inquiry, programs) {
-  if (inquiry.programSlug) return inquiry.programSlug;
   const match = /^Hỏi về: chương trình (.+)$/m.exec(inquiry.concernDetail || "");
   if (!match) return null;
   const title = match[1].trim();
@@ -19,8 +18,10 @@ function inquiryProgramSlug(inquiry, programs) {
 /** status: "joined" = trung tâm xác nhận đã đi; "registered" = mới gửi đăng ký. Đã đi thì không hiện lại là đăng ký. */
 function buildJourney({ programs, members, inquiries }) {
   const status = new Map();
+  // Chuyến đã qua: phiếu chỉ là "nhận thông báo đợt sau", không tính.
+  const open = programs.filter((program) => program.status !== "past");
   for (const inquiry of inquiries) {
-    const slug = inquiryProgramSlug(inquiry, programs);
+    const slug = inquiryProgramSlug(inquiry, open);
     if (slug) status.set(slug, "registered");
   }
   for (const member of members) status.set(member.programSlug, "joined");
